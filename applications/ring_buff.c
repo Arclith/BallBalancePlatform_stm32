@@ -1,0 +1,110 @@
+#include "ring_buff.h"
+#include "rtthread.h"
+
+void rb_init(rb_t *rb, uint8_t *buffer, uint16_t max_len, rb_hook_t handler)
+{
+    rb->buffer = buffer;
+    rb->max_len = max_len;
+    rb->write = 0;
+    rb->read = 0;
+    rb->data_handler = handler;
+    rb->isfree = 1;
+}
+
+uint16_t rb_available_space(rb_t *rb)
+{
+    if (rb->write >= rb->read) return rb->max_len - (rb->write - rb->read) - 1;
+    else return rb->read - rb->write - 1;
+}
+
+int8_t rb_write(rb_t *rb, frame_head_t *frame_head, uint8_t *data)
+{
+    uint16_t total_len = sizeof(frame_head_t) + frame_head->data_len;
+    if (rb_available_space(rb) < total_len){
+        return -1;
+    }else{
+        //数据帧未跨越缓冲区尾部
+        if(total_len <= rb->max_len - rb->write){
+            rt_memcpy((void*)(rb->buffer + rb->write), (void*)frame_head, sizeof(frame_head_t));
+            rt_memcpy((void*)(rb->buffer + rb->write + sizeof(frame_head_t)),(void*)data,frame_head->data_len);
+        //数据帧头跨越缓冲区尾部
+        }else if(sizeof(frame_head_t) > rb->max_len - rb->write){
+            rt_memcpy((void*)(rb->buffer + rb->write), (void*)frame_head, rb->max_len - rb->write);
+            rt_memcpy((void*)(rb->buffer), (void*)((uint8_t*)frame_head + rb->max_len - rb->write), sizeof(frame_head_t) - rb->max_len + rb->write);
+            rt_memcpy((void*)(rb->buffer  + sizeof(frame_head_t) - (rb->max_len - rb->write)),(void*)data,frame_head->data_len);
+        //数据帧数据跨越缓冲区尾部
+        }else{
+            rt_memcpy((void*)(rb->buffer + rb->write), (void*)frame_head, sizeof(frame_head_t));
+            rt_memcpy((void*)(rb->buffer + rb->write + sizeof(frame_head_t)),(void*)data,rb->max_len - rb->write - sizeof(frame_head_t));
+            rt_memcpy((void*)(rb->buffer),(void*)(data + rb->max_len - rb->write - sizeof(frame_head_t)),frame_head->data_len -(rb->max_len - rb->write - sizeof(frame_head_t)));
+        }       
+        rb->write = (rb->write + sizeof(frame_head_t) + frame_head->data_len) % rb->max_len;
+    }
+    if(rb->isfree){
+        rb->data_handler(rb);
+    }
+    return 0;
+}
+
+//从缓冲区读取数据到data,返回数据帧长度
+int8_t rb_read(rb_t *rb,uint8_t *data,uint8_t data_len,frame_head_t *frame_head){
+
+    //数据帧头未跨越缓冲区尾部
+    if(rb->read + sizeof(frame_head_t) <= rb->max_len){
+        rt_memcpy((void*)&frame_head,(void*)(rb->buffer + rb->read),sizeof(frame_head_t));
+        if(frame_head->data_len > data_len || frame_head->data_len > rb->max_len){
+            return 0; //提供的临时读缓冲区不足以存放数据帧或数据长度异常
+        }
+        //数据未跨越缓冲区尾部
+        if(rb->read + sizeof(frame_head_t) + frame_head->data_len <= rb->max_len){
+            rt_memcpy((void*)data,(void*)(rb->buffer + rb->read + sizeof(frame_head_t)),frame_head->data_len);
+        //数据跨越缓冲区尾部
+        }else{
+            rt_memcpy((void*)data,(void*)(rb->buffer + rb->read + sizeof(frame_head_t)),rb->max_len - rb->read - sizeof(frame_head_t));
+            rt_memcpy((void*)(data + rb->max_len - rb->read - sizeof(frame_head_t)),(void*)(rb->buffer),frame_head->data_len - (rb->max_len - rb->read - sizeof(frame_head_t)));
+        }
+    //数据帧头跨越缓冲区尾部
+    }else{
+        rt_memcpy((void*)&frame_head,(void*)(rb->buffer + rb->read),rb->max_len - rb->read);
+        rt_memcpy((void*)((uint8_t*)&frame_head + rb->max_len - rb->read),(void*)(rb->buffer),sizeof(frame_head_t) - (rb->max_len - rb->read));
+        if(frame_head->data_len > data_len || frame_head->data_len > rb->max_len){
+            return 0; //提供的临时读缓冲区不足以存放数据帧或数据长度异常
+        }
+        rt_memcpy((void*)data,(void*)(rb->buffer + sizeof(frame_head_t) - (rb->max_len - rb->read)),frame_head->data_len);
+    }
+    rb->read = (rb->read + sizeof(frame_head_t) + frame_head->data_len) % rb->max_len;
+    return 1;
+}
+
+
+//零拷贝方式,data接收数据帧起始地址,返回数据帧长度
+//数组尾部数据帧会出现跨越缓冲区尾部的情况,需额外在数据处理函数里面修复
+uint16_t rb_peek_linear(rb_t *rb,uint8_t **data){
+    frame_head_t frame_head = {0};
+    rt_memcpy((void*)&frame_head, (void*)(rb->buffer + rb->read), sizeof(frame_head_t));
+    *data = rb->buffer + rb->read +sizeof(frame_head_t);
+    return frame_head.data_len;
+}
+
+//数据处理回调函数模版
+__weak void rb_data_handler(rb_t *rb){
+    if(rb->read == rb->write){
+        rb->isfree=1;
+        return;
+    }else{
+        rb->isfree=0;
+        uint8_t len;
+        uint8_t temp_buf[129];
+        frame_head_t frame_head;
+        len = rb_read(rb,temp_buf,129,&frame_head);
+
+        /*用户填写对temp_buf的处理*/
+
+    }
+}
+
+void rb_ITcallback(rb_t *rb){
+    if(rb->read != rb->write){
+        rb->data_handler(rb);
+    }
+}

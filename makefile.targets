@@ -1,0 +1,9 @@
+clean2:
+	-$(RM) $(CC_DEPS)$(C++_DEPS)$(C_UPPER_DEPS)$(CXX_DEPS)$(SECONDARY_FLASH)$(SECONDARY_SIZE)$(ASM_DEPS)$(S_UPPER_DEPS)$(C_DEPS)$(CPP_DEPS)
+	-$(RM) $(OBJS) *.elf
+	-@echo ' '
+    
+*.elf: $(wildcard ../linkscripts/STM32F103C8/link.lds)
+
+rtthread.siz: rtthread.elf
+	D:/RT-ThreadStudio/platform/env_released/env/tools/Python27/python.exe ../tools/print_size.py "rtthread.elf"
