@@ -1,0 +1,67 @@
+{
+    "version": 4,
+    "configurations": [
+        {
+            "name": "jswyll-vscode-rtthread",
+            "compilerPath": "d:/RT-ThreadStudio/platform/env_released/env/tools/gnu_gcc/arm_gcc/mingw/bin/arm-none-eabi-gcc",
+            "intelliSenseMode": "gcc-arm",
+            "includePath": [
+                ".",
+                "applications",
+                "drivers",
+                "drivers/include",
+                "drivers/include/config",
+                "libraries/CMSIS/Device/ST/STM32F1xx/Include",
+                "libraries/CMSIS/Include",
+                "libraries/CMSIS/RTOS/Template",
+                "libraries/STM32F1xx_HAL_Driver/Inc",
+                "libraries/STM32F1xx_HAL_Driver/Inc/Legacy",
+                "rt-thread/components/drivers/include",
+                "rt-thread/components/finsh",
+                "rt-thread/components/libc/compilers/common",
+                "rt-thread/include",
+                "rt-thread/libcpu/arm/common",
+                "rt-thread/libcpu/arm/cortex-m3"
+            ],
+            "defines": [
+                "${default}",
+                "RTCONFIG_PREINC_H__",
+                "HAVE_CCONFIG_H",
+                "__RTTHREAD__",
+                "SOC_FAMILY_STM32",
+                "SOC_SERIES_STM32F1",
+                "USE_HAL_DRIVER",
+                "STM32F103xB"
+            ],
+            "cStandard": "c99",
+            "cppStandard": "c++11",
+            "dotConfig": ".config"
+        },
+        {
+            "name": "RT-Thread (STM32F1)",
+            "compilerPath": "d:/RT-ThreadStudio/platform/env_released/env/tools/gnu_gcc/arm_gcc/mingw/bin/arm-none-eabi-gcc",
+            "intelliSenseMode": "gcc-arm",
+            "cStandard": "c11",
+            "cppStandard": "c++17",
+            "compilerArgs": [
+                "@${workspaceFolder}/compile_flags.txt"
+            ],
+            "includePath": [
+                "${workspaceFolder}",
+                "${workspaceFolder}/applications/**",
+                "${workspaceFolder}/drivers/**",
+                "${workspaceFolder}/rt-thread/include/**",
+                "${workspaceFolder}/rt-thread/components/**",
+                "${workspaceFolder}/libraries/**"
+            ],
+            "defines": [],
+            "browse": {
+                "path": [
+                    "${workspaceFolder}"
+                ],
+                "limitSymbolsToIncludedHeaders": true,
+                "databaseFilename": "${workspaceFolder}/.vscode/.browse.vc.db"
+            }
+        }
+    ]
+}

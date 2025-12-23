@@ -28,10 +28,16 @@ Debug
 GPATH
 GRTAGS
 GTAGS
-.vscode
 JLinkLog.txt
 JLinkSettings.ini
 DebugConfig/
 RTE/
 settings/
 *.uvguix*
+# 忽略整个 .vscode 文件夹
+.vscode/*
+# 但排除（即保留）以下配置文件
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/c_cpp_properties.json
