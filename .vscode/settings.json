@@ -162,5 +162,20 @@
     "C_Cpp.default.compileCommands": "${workspaceFolder}/compile_commands.json",
     "C_Cpp.default.intelliSenseMode": "gcc-arm",
     "C_Cpp.errorSquiggles": "enabled",
-    "C_Cpp.formatting": "default"
+    "C_Cpp.formatting": "default",
+    "actionButtons": {
+        "reloadButton": "↻",
+        "commands": [
+            {
+                "name": "$(terminal) 串口监视",
+                "color": "#ffaa00",
+                "command": "$env:PYTHONHOME=$null; $env:PYTHONPATH=$null; & 'D:/STM32_project/stm32_rtthread/.venv/Scripts/python.exe' tools/serial_monitor.py"
+            },
+            {
+                "name": "$(graph) 频谱分析",
+                "color": "#00ff88",
+                "command": "$env:PYTHONHOME=$null; $env:PYTHONPATH=$null; & 'D:/STM32_project/stm32_rtthread/.venv/Scripts/python.exe' tools/data_analyze.py"
+            }
+        ]
+    }
 }

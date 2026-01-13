@@ -18,6 +18,11 @@
 
 #include "stm32f1xx_hal.h"   // 或你的 HAL 头
 #include <stdint.h>
+#include "mpu6050.h"
+#include "servo.h"
+#include "encoder.h"
+#include "mylib.h"
+
 
 uint32_t board_flash_size_bytes(void)
 {
@@ -37,24 +42,53 @@ void print_flash_info(void)
     uint32_t bytes = board_flash_size_bytes();
     if (bytes == 0)
     {
-        rt_kprintf("Flash size: unknown (read 0)\n");
+        LOG_W("Flash size: unknown (read 0)");
     }
     else
     {
-        rt_kprintf("Flash size: %u bytes (%u KB)\n", bytes, (unsigned)(bytes / 1024U));
+        LOG_I("Flash size: %u bytes (%u KB)", bytes, (unsigned)(bytes / 1024U));
     }
 }
 
-int main(void)
- {    int count = 1;
+
+
+
+int main(void){  
+    GPIO_InitTypeDef GPIO_InitStruct = {0};
+    GPIO_InitStruct.Pin = GPIO_PIN_12;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+    HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12, GPIO_PIN_RESET);
+    hal_uart1_link();
     oled_init();
-    uint8_t s[] = "hello";
     oled_set_cursor(1,1);
-    oled_write(s);
     print_flash_info();
+    servo_init();
+    encoder_init();
+    
+    // 初始化 MPU6050 句柄并配置量程
+    mpu6050_handle_t mpu_h = {
+        .gyro_fs = MPU_GYRO_FS_500,
+        .accel_fs = MPU_ACCEL_FS_2
+    };
+    mpu_init(&mpu_h);
+
+    LOG_I("system initialized.");
+    float ax =0, ay, az, gx, gy, gz, temp;
+    rt_tick_t last_tick = rt_tick_get(); // 获取当前系统滴答数
+    const rt_tick_t period = rt_tick_from_millisecond(20); // 设置 20ms (50Hz) 的周期
+    int16_t encoder_count = 0;
+    float angle;
     while (1)
     {
+        angle = encoder_count % 80 / 80.0f * 360.0f ;
+        servo_set_angle(angle);
+        oled_write_str_at(1,1,"Count:");
+        oled_write_int(encoder_count = encoder_read(),8);
+        oled_write_str_at(2,1,"angle:");
+        oled_write_float(angle,8);
+         rt_thread_mdelay(100);
     }
-
     return RT_EOK;
 }

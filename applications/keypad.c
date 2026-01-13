@@ -1,5 +1,5 @@
 //8个引脚接在同一端口,行作为输出,列作为输入
-#include "keypad4x4.h"
+#include "keypad.h"
 #include "stm32_hal_legacy.h"
 #include "stm32f103xb.h"
 #include "stm32f1xx_hal.h"
@@ -119,7 +119,7 @@ void key_state_idle(key_struct_t *key){
 //消抖中
 void key_state_process(key_struct_t *key){
     uint32_t now_tick=HAL_GetTick();
-    if(now_tick - key->now_tick > 0){
+    if(now_tick - key->now_tick > 20){
         if(key->key_isDown) key->key_state=press;
         else key->key_state=idle;
     }

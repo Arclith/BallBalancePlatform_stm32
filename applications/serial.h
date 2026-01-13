@@ -7,8 +7,10 @@ extern "C" {
 
 #include "stm32f1xx_hal.h"
 
-void USART1_Init(void);
-void USART1_TranStr(uint8_t* str);
+void UART1_Init(void);
+void uart1_send_str(uint8_t* str);
+void uart1_send_float(float f);
+void hal_uart1_link(void);
 
 #ifdef __cplusplus
 }

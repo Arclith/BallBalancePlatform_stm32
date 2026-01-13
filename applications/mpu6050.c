@@ -1,38 +1,104 @@
 #include <stm32f1xx_hal.h>
 #include "ring_buff.h"
+#include "drive_init.h"
+#include <rtthread.h>
 
-/* 
- I2C_HandleTypeDef hi2c1={0};
-void mpu_send_command(uint8_t command);
+#define DBG_TAG "mpu"
+#define DBG_LVL DBG_INFO
+#include <rtdbg.h>
+#include "mpu6050.h"
 
+// 灵敏度系数 (LSB/unit)
+#define MPU_GYRO_LSB_250        131.0f
+#define MPU_GYRO_LSB_500        65.5f
+#define MPU_GYRO_LSB_1000       32.8f
+#define MPU_GYRO_LSB_2000       16.4f
 
+#define MPU_ACCEL_LSB_2         16384.0f
+#define MPU_ACCEL_LSB_4         8192.0f
+#define MPU_ACCEL_LSB_8         4096.0f
+#define MPU_ACCEL_LSB_16        2048.0f
 
-rb_t rb_mpu;
-uint8_t mpu_buf[RB_MPU_SIZE];
+void mpu_write_reg(const uint8_t ra,const uint8_t data){
+    frame_head_t frame_head = {
+        .data_len = 2,
+        .mode = IT,
+        .device = mpu,
+    };
+    while(rb_write(&rb_i2c1,&frame_head,(uint8_t[]){ ra, data }) == -1){
+        LOG_D(" rb command full");
+    };
+}
 
-void rb_oled_handler(rb_t *rb){
-    if(rb->read == rb->write){
-        rb->isfree=1;
-        return;
-    }else{
-        rb->isfree=0;
-        uint8_t len;
-        static uint8_t temp_buf[MPU_READ_BUFF_SIZE];
-        len = rb_read(rb,temp_buf,MPU_READ_BUFF_SIZE);
-        if(len == 0){
-            rt_kprintf("oled rb read error\n");
-            return;
-        }
-        HAL_I2C_Master_Transmit_IT(&hi2c1, 0x78, temp_buf, len);
+static uint8_t mpu_dma_buf[14];
+static struct rt_semaphore mpu_sem;
+
+void mpu_init(mpu6050_handle_t *handle)
+{
+    i2c_init(handle->i2c);
+    
+    mpu_write_reg(0x6B, 0x00); // 解除休眠
+    mpu_write_reg(0x19, 0x07); // 采样率分频
+    mpu_write_reg(0x1A, 0x06); // 配置DLPF
+    mpu_write_reg(0x1B, handle->gyro_fs);  // 写入句柄配置的量程
+    mpu_write_reg(0x1C, handle->accel_fs); // 写入句柄配置的量程
+    
+    rt_sem_init(&mpu_sem, "mpu_sem", 0, RT_IPC_FLAG_FIFO);
+}
+
+/**
+ * @brief 设置 MPU6050 内部数字低通滤波器 (DLPF)
+ * @param dlpf 滤波器频率宏 (MPU_DLPF_xHZ)
+ */
+void mpu_set_dlpf(uint8_t dlpf)
+{
+    mpu_write_reg(0x1A, dlpf);
+}
+
+void mpu_read(mpu6050_handle_t *handle, float *ax, float *ay, float *az,
+                 float *gx, float *gy, float *gz, float *temp){
+
+    // 启动DMA读取
+    HAL_StatusTypeDef _ret = HAL_I2C_Mem_Read_DMA(&my_hi2c1.hi2c, 0x68 << 1, 0x3B, I2C_MEMADD_SIZE_8BIT, mpu_dma_buf, 14);
+    if (_ret != HAL_OK) {
+        return; 
     }
+    /* 等待DMA完成 */
+    rt_sem_take(&mpu_sem, RT_WAITING_FOREVER);
+    
+    // 根据句柄中的量程动态选择系数
+    float accel_sens, gyro_sens;
+
+    switch(handle->accel_fs) {
+        case MPU_ACCEL_FS_4:  accel_sens = MPU_ACCEL_LSB_4;  break;
+        case MPU_ACCEL_FS_8:  accel_sens = MPU_ACCEL_LSB_8;  break;
+        case MPU_ACCEL_FS_16: accel_sens = MPU_ACCEL_LSB_16; break;
+        default:              accel_sens = MPU_ACCEL_LSB_2;  break;
+    }
+
+    switch(handle->gyro_fs) {
+        case MPU_GYRO_FS_500:  gyro_sens = MPU_GYRO_LSB_500;  break;
+        case MPU_GYRO_FS_1000: gyro_sens = MPU_GYRO_LSB_1000; break;
+        case MPU_GYRO_FS_2000: gyro_sens = MPU_GYRO_LSB_2000; break;
+        default:               gyro_sens = MPU_GYRO_LSB_250;  break;
+    }
+
+    // 单位换算
+    *ax = ((int16_t)((mpu_dma_buf[0] << 8) | mpu_dma_buf[1])) / accel_sens * 9.8f;
+    *ay = ((int16_t)((mpu_dma_buf[2] << 8) | mpu_dma_buf[3])) / accel_sens * 9.8f;
+    *az = ((int16_t)((mpu_dma_buf[4] << 8) | mpu_dma_buf[5])) / accel_sens * 9.8f;
+    *temp = ((int16_t)((mpu_dma_buf[6] << 8) | mpu_dma_buf[7])) / 340.0f + 36.53f;
+    *gx  = ((int16_t)((mpu_dma_buf[8] << 8) | mpu_dma_buf[9])) / gyro_sens;
+    *gy  = ((int16_t)((mpu_dma_buf[10] << 8) | mpu_dma_buf[11])) / gyro_sens;
+    *gz  = ((int16_t)((mpu_dma_buf[12] << 8) | mpu_dma_buf[13])) / gyro_sens;
 }
 
-void HAL_I2C_MasterTxCpltCallback(I2C_HandleTypeDef *hi2c){
-    rb_ITcallback(&rb_oled);
+
+// DMA完成回调
+void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c)
+{
+    if (hi2c->Instance == I2C1)
+    {
+        rt_sem_release(&mpu_sem);
+    }                                   
 }
-
-
-
-
-void mpu6050_init(void)
-*/

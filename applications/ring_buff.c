@@ -1,6 +1,10 @@
 #include "ring_buff.h"
 #include "rtthread.h"
 
+#define DBG_TAG "rb"
+#define DBG_LVL DBG_INFO
+#include <rtdbg.h>
+
 void rb_init(rb_t *rb, uint8_t *buffer, uint16_t max_len, rb_hook_t handler)
 {
     rb->buffer = buffer;
@@ -13,8 +17,10 @@ void rb_init(rb_t *rb, uint8_t *buffer, uint16_t max_len, rb_hook_t handler)
 
 uint16_t rb_available_space(rb_t *rb)
 {
-    if (rb->write >= rb->read) return rb->max_len - (rb->write - rb->read) - 1;
-    else return rb->read - rb->write - 1;
+    uint16_t w = rb->write; 
+    uint16_t r = rb->read;  
+    if (w >= r) return rb->max_len - (w - r) - 1;
+    else return r - w - 1;
 }
 
 int8_t rb_write(rb_t *rb, frame_head_t *frame_head, uint8_t *data)
@@ -46,14 +52,14 @@ int8_t rb_write(rb_t *rb, frame_head_t *frame_head, uint8_t *data)
     return 0;
 }
 
-//从缓冲区读取数据到data,返回数据帧长度
-int8_t rb_read(rb_t *rb,uint8_t *data,uint8_t data_len,frame_head_t *frame_head){
-
+//从缓冲区读取数据到data
+int8_t rb_read(rb_t *rb,uint8_t *data,uint16_t data_len,frame_head_t *frame_head){
+    
     //数据帧头未跨越缓冲区尾部
     if(rb->read + sizeof(frame_head_t) <= rb->max_len){
-        rt_memcpy((void*)&frame_head,(void*)(rb->buffer + rb->read),sizeof(frame_head_t));
+        rt_memcpy((void*)frame_head,(void*)(rb->buffer + rb->read),sizeof(frame_head_t));
         if(frame_head->data_len > data_len || frame_head->data_len > rb->max_len){
-            return 0; //提供的临时读缓冲区不足以存放数据帧或数据长度异常
+            return -1; //提供的临时读缓冲区不足以存放数据帧或数据长度异常
         }
         //数据未跨越缓冲区尾部
         if(rb->read + sizeof(frame_head_t) + frame_head->data_len <= rb->max_len){
@@ -65,10 +71,10 @@ int8_t rb_read(rb_t *rb,uint8_t *data,uint8_t data_len,frame_head_t *frame_head)
         }
     //数据帧头跨越缓冲区尾部
     }else{
-        rt_memcpy((void*)&frame_head,(void*)(rb->buffer + rb->read),rb->max_len - rb->read);
-        rt_memcpy((void*)((uint8_t*)&frame_head + rb->max_len - rb->read),(void*)(rb->buffer),sizeof(frame_head_t) - (rb->max_len - rb->read));
+        rt_memcpy((void*)frame_head,(void*)(rb->buffer + rb->read),rb->max_len - rb->read);
+        rt_memcpy((void*)((uint8_t*)frame_head + rb->max_len - rb->read),(void*)(rb->buffer),sizeof(frame_head_t) - (rb->max_len - rb->read));
         if(frame_head->data_len > data_len || frame_head->data_len > rb->max_len){
-            return 0; //提供的临时读缓冲区不足以存放数据帧或数据长度异常
+            return -2; //提供的临时读缓冲区不足以存放数据帧或数据长度异常
         }
         rt_memcpy((void*)data,(void*)(rb->buffer + sizeof(frame_head_t) - (rb->max_len - rb->read)),frame_head->data_len);
     }
@@ -93,11 +99,12 @@ __weak void rb_data_handler(rb_t *rb){
         return;
     }else{
         rb->isfree=0;
-        uint8_t len;
         uint8_t temp_buf[129];
         frame_head_t frame_head;
-        len = rb_read(rb,temp_buf,129,&frame_head);
-
+        if(rb_read(rb,temp_buf,0,&frame_head) == 0){
+            LOG_E(" rb read error");
+            return;
+        }
         /*用户填写对temp_buf的处理*/
 
     }
@@ -106,5 +113,7 @@ __weak void rb_data_handler(rb_t *rb){
 void rb_ITcallback(rb_t *rb){
     if(rb->read != rb->write){
         rb->data_handler(rb);
+    }else{
+        rb->isfree = 1;
     }
 }

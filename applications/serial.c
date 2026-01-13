@@ -1,14 +1,16 @@
+#include "rtthread.h"
 #include "serial.h"
 #include "stm32f1xx_hal.h"
 #include "stm32f1xx_hal_gpio.h"
-#include "stm32f1xx_hal_usart.h"
+#include "stm32f1xx_hal_uart.h"
 #include <stdint.h>
 #include <string.h>
 #include <stm32f1xx_hal_rcc.h>
 
-  USART_HandleTypeDef huart1;
 
-void USART1_Init(void)
+  UART_HandleTypeDef huart1;
+
+void UART1_Init(void)
 {
     GPIO_InitTypeDef GPIO_InitStruct = {0};
 
@@ -34,14 +36,38 @@ void USART1_Init(void)
     huart1.Init.StopBits = USART_STOPBITS_1;        //停止位1位
     huart1.Init.Parity = USART_PARITY_NONE;         //无校验
     huart1.Init.Mode = USART_MODE_TX_RX;            //双向通信
-    HAL_USART_Init(&huart1);
+    HAL_UART_Init(&huart1);
 }
 
-void USART1_TranStr(uint8_t* str){
-    HAL_USART_Transmit(&huart1, str, strlen((char*)str), 1000);
+// 2. 关联函数（在 main 函数开头调用一次即可）
+void hal_uart1_link(void)
+{
+    // 指向硬件实例
+    huart1.Instance = USART1;
+    
+    // 关键：手动设置 HAL 句柄状态为 READY
+    // 否则直接调用 HAL_UART_Transmit 会因为状态不是 READY 而返回 HAL_BUSY 或 HAL_ERROR
+    huart1.gState = HAL_UART_STATE_READY;
+    huart1.RxState = HAL_UART_STATE_READY;
 }
 
-void USART1_ReceiveStr(uint8_t *str){
-    HAL_USART_Receive(&huart1,  str, strlen((char*)str), 1000);
+void uart1_send_str(uint8_t* str){
+    HAL_UART_Transmit(&huart1, str, strlen((char*)str), 1000);
+}
+
+void uart1_receive_str(uint8_t *str){
+    HAL_UART_Receive(&huart1,  str, strlen((char*)str), 1000);
 }
  
+void uart1_send_float(float f){
+    uint8_t head[] = {0xAA, 0xBB, 0xCC};
+    uint8_t buf[4];
+    rt_memcpy(buf, &f, 4);
+    
+    uint8_t sum = 0;
+    for(int i=0; i<4; i++) sum += buf[i];
+
+    HAL_UART_Transmit(&huart1, head, 3, 10);
+    HAL_UART_Transmit(&huart1, buf, 4, 10);
+    HAL_UART_Transmit(&huart1, &sum, 1, 10);
+}

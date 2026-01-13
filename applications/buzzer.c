@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /*pwm输出计时器*/
-TIM_HandleTypeDef htim3;
+TIM_HandleTypeDef htim5;
 
 /*中断计时器*/
 TIM_HandleTypeDef htim2;
@@ -20,22 +20,22 @@ void Buzzer_Init(buzzer_t *buzzer) {
     __HAL_RCC_TIM3_CLK_ENABLE();
 
     /* 定时器基础配置 */
-    htim3.Instance = TIM3;
-    htim3.Init.Prescaler = 72 - 1;   // 72MHz / 72 = 1MHz (1us计数)
-    htim3.Init.CounterMode = TIM_COUNTERMODE_UP;
-    htim3.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
-    htim3.Init.Period = 1000000 / buzzer->frequency - 1;  // 根据Hz计算周期（单位us）
-    HAL_TIM_PWM_Init(&htim3);
+    htim5.Instance = TIM3;
+    htim5.Init.Prescaler = 72 - 1;   // 72MHz / 72 = 1MHz (1us计数)
+    htim5.Init.CounterMode = TIM_COUNTERMODE_UP;
+    htim5.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+    htim5.Init.Period = 1000000 / buzzer->frequency - 1;  // 根据Hz计算周期（单位us）
+    HAL_TIM_PWM_Init(&htim5);
 
     /* 配置 PWM 通道 */
     TIM_OC_InitTypeDef sConfigOC = {0};
     sConfigOC.OCMode = TIM_OCMODE_PWM1;
-    sConfigOC.Pulse = (htim3.Init.Period + 1) / 2;  // 占空比50%
+    sConfigOC.Pulse = (htim5.Init.Period + 1) / 2;  // 占空比50%
     sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
     sConfigOC.OCFastMode = TIM_OCFAST_ENABLE;
-    HAL_TIM_PWM_ConfigChannel(&htim3, &sConfigOC, TIM_CHANNEL_3);
-    HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_3);
-    __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3, 0);
+    HAL_TIM_PWM_ConfigChannel(&htim5, &sConfigOC, TIM_CHANNEL_3);
+    HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_3);
+    __HAL_TIM_SET_COMPARE(&htim5, TIM_CHANNEL_3, 0);
 
      /* 初始化 TIM2 定时器用于中断计时 */
     __HAL_RCC_TIM2_CLK_ENABLE();
@@ -60,13 +60,13 @@ void Buzzer_Start(uint16_t frequency) {
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
     HAL_GPIO_Init(buzzer.GPIOx, &GPIO_InitStruct);
 
-    __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3, (1000000 / frequency) / 2); // 50% 占空比
+    __HAL_TIM_SET_COMPARE(&htim5, TIM_CHANNEL_3, (1000000 / frequency) / 2); // 50% 占空比
 }
 
 /* 停止蜂鸣器 */
 void Buzzer_Stop(void) {
 
-    __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3, 0);
+    __HAL_TIM_SET_COMPARE(&htim5, TIM_CHANNEL_3, 0);
     HAL_GPIO_DeInit(buzzer.GPIOx, buzzer.GPIO_pin);
 }
 
@@ -74,9 +74,9 @@ void Buzzer_Stop(void) {
 void Buzzer_Running(uint16_t running_time_ms, uint16_t frequency) {
 
     // 修改自动重装载值和比较值（控制周期与占空比）
-    __HAL_TIM_SET_AUTORELOAD(&htim3, (1000000 / frequency) - 1); // 1MHz时钟
-      __HAL_TIM_SET_COUNTER(&htim3, 0);  // 
-    HAL_TIM_GenerateEvent(&htim3, TIM_EVENTSOURCE_UPDATE);
+    __HAL_TIM_SET_AUTORELOAD(&htim5, (1000000 / frequency) - 1); // 1MHz时钟
+      __HAL_TIM_SET_COUNTER(&htim5, 0);  // 
+    HAL_TIM_GenerateEvent(&htim5, TIM_EVENTSOURCE_UPDATE);
 
     // 开启蜂鸣器
     Buzzer_Start(frequency);
