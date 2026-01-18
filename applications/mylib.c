@@ -51,4 +51,30 @@ void itoa(int val,char* buf, uint8_t buf_len){
     buf[j] = '\0';
 }
 
+int power(int base, uint8_t exp) {
+    int res = 1;
+    while (exp > 0) {
+        if (exp % 2 == 1) res *= base;
+        base *= base;
+        exp /= 2;
+    }
+    return res;
+}
+
+
+float power_float(float base, int exp) {
+    float res = 1.0f;
+    int e = exp;
+    if (e < 0) e = -e; // 取指数绝对值
+    
+    while (e > 0) {
+        if (e % 2 == 1) res *= base;
+        base *= base;
+        e /= 2;
+    }
+    
+    if (exp < 0) return 1.0f / res;
+    return res;
+}
+
 

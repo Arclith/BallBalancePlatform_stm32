@@ -36,7 +36,7 @@ void encoder_init(void)
     htim3.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
     htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
 
-    sConfig.EncoderMode = TIM_ENCODERMODE_TI12; // 4倍频
+    sConfig.EncoderMode = TIM_ENCODERMODE_TI12; // 硬件采用4倍频 (抗干扰最强)
     sConfig.IC1Polarity = TIM_ICPOLARITY_RISING;
     sConfig.IC1Selection = TIM_ICSELECTION_DIRECTTI;
     sConfig.IC1Prescaler = TIM_ICPSC_DIV1;
@@ -59,5 +59,6 @@ void encoder_init(void)
 // 读取计数值
 int16_t encoder_read(void)
 {
-    return (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
+    // 软件除以4，实现“转一格记一次”的一倍频效果
+    return (int16_t)__HAL_TIM_GET_COUNTER(&htim3) / 4;
 }

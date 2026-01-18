@@ -8,6 +8,30 @@
 extern "C" {
 #endif
 
+enum KeyValue {
+                          
+    KEY_PGDN  = 0,     
+    KEY_UP    = 1,         
+    KEY_PGUP  = 2,
+    KEY_A     = 3,       //    KEY_PGUP      KEY_UP           KEY_PGDN          x
+    
+    KEY_LEFT  = 4,     
+    KEY_5     = 5, 
+    KEY_RIGHT = 6, 
+    KEY_B     = 7,     //      KEY_LEFT        x            KEY_RIGHT           x
+    
+    KEY_BACK  = 8,    
+    KEY_DOWN  = 9, 
+    KEY_OK    = 10, 
+    KEY_C     = 11,    //      KEY_BACK     KEY_DOWN          KEY_OK           x
+    
+    KEY_CFM  = 12,       
+    KEY_0     = 13, 
+    KEY_HASH  = 14, 
+    KEY_D     = 15     //          x            x            x                 x
+};
+
+
 //模块接口结构体
 typedef struct{
     uint32_t pin_row[4];//和行连接的对应的4个引脚

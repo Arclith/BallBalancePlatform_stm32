@@ -5,6 +5,7 @@
 #define DBG_LVL DBG_INFO
 #include <rtdbg.h>
 
+
 void rb_init(rb_t *rb, uint8_t *buffer, uint16_t max_len, rb_hook_t handler)
 {
     rb->buffer = buffer;
@@ -23,9 +24,18 @@ uint16_t rb_available_space(rb_t *rb)
     else return r - w - 1;
 }
 
-int8_t rb_write(rb_t *rb, frame_head_t *frame_head, uint8_t *data)
+int8_t rb_write(rb_t *rb, frame_head_t *frame_head, uint8_t *data,rt_sem_t sem)
 {
     uint16_t total_len = sizeof(frame_head_t) + frame_head->data_len;
+    if (frame_head->data_len > rb->max_len) {
+        LOG_E("rb_write: frame_head->data_len(%d) > rb->max_len(%d)", frame_head->data_len, rb->max_len);
+        return -1;
+    }
+    if (rb->write >= rb->max_len) {
+        LOG_E("rb_write: rb->write(%d) >= rb->max_len(%d)", rb->write, rb->max_len);
+        return -1;
+    }
+
     if (rb_available_space(rb) < total_len){
         return -1;
     }else{
@@ -47,6 +57,7 @@ int8_t rb_write(rb_t *rb, frame_head_t *frame_head, uint8_t *data)
         rb->write = (rb->write + sizeof(frame_head_t) + frame_head->data_len) % rb->max_len;
     }
     if(rb->isfree){
+        rt_sem_take(sem, RT_WAITING_FOREVER);
         rb->data_handler(rb);
     }
     return 0;
@@ -111,9 +122,7 @@ __weak void rb_data_handler(rb_t *rb){
 }
 
 void rb_ITcallback(rb_t *rb){
-    if(rb->read != rb->write){
-        rb->data_handler(rb);
-    }else{
-        rb->isfree = 1;
-    }
+
+    rb->data_handler(rb);
+
 }

@@ -1,11 +1,13 @@
 #include <stm32f1xx_hal.h>
-#include "drive_init.h"
+#include "shared_drive_init.h"
 #include "ring_buff.h"
 #include "stm32f1xx_hal_spi.h"
+#include "rtthread.h"
 
 #define DBG_TAG "device_init"
 #define DBG_LVL DBG_INFO
 #include <rtdbg.h>
+
 
 my_hi2c_handle_t my_hi2c1 = {
     .base = {
@@ -15,6 +17,7 @@ my_hi2c_handle_t my_hi2c1 = {
         .DMA = 1,
     },
     .hi2c = {0},
+    .i2c_sem = RT_NULL,
     .hdma_tx = {0},
     .hdma_rx = {0},
 };
@@ -39,6 +42,7 @@ uint8_t spi2_buf[RB_SPI2_SIZE];
 
 void rb_i2c1_handler(rb_t *rb){
     if(rb->read == rb->write){
+        rt_sem_release(my_hi2c1.i2c_sem);
         rb->isfree=1;
         return;
     }else{
@@ -46,7 +50,7 @@ void rb_i2c1_handler(rb_t *rb){
         frame_head_t frame_head;
         static uint8_t temp_buf[I2C1_READ_TEMP_SIZE];
         int8_t ret =rb_read(rb, temp_buf, I2C1_READ_TEMP_SIZE, &frame_head);
-      //  rt_kprintf("Len:%d read:%d write:%d\n",frame_head.data_len,rb->read,rb->write);
+        LOG_D("Len:%d read:%d write:%d\n",frame_head.data_len,rb->read,rb->write);
         if(ret < 0){
             LOG_E("RB_i2c Read Error! FrameLen:%d, BufSize:%d", 
                         frame_head.data_len, I2C1_READ_TEMP_SIZE);
@@ -89,9 +93,10 @@ void i2c_init(my_hi2c_handle_t *my_hi2c){
         if(my_hi2c->base.port == 1){
 
             rb_init(&rb_i2c1,i2c1_buf,RB_I2C1_SIZE,rb_i2c1_handler);
+            my_hi2c->i2c_sem = rt_sem_create("i2c1_mutex",1,RT_IPC_FLAG_FIFO);
 
             my_hi2c->hi2c.Instance = I2C1;
-            my_hi2c->hi2c.Init.ClockSpeed = 100000;                
+            my_hi2c->hi2c.Init.ClockSpeed = 400000;                
             my_hi2c->hi2c.Init.DutyCycle = I2C_DUTYCYCLE_2;
             my_hi2c->hi2c.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
             if (HAL_I2C_Init(&my_hi2c->hi2c) != HAL_OK){

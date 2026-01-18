@@ -3,6 +3,7 @@
 
 #include "stm32f1xx_hal.h"  // 必要 HAL 头
 #include <stdint.h>
+#include "rtthread.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -42,7 +43,7 @@ typedef struct frame_head{
     } while (0)
    
 void rb_init(rb_t *rb, uint8_t *buffer, uint16_t max_len,rb_hook_t handler);//静态初始化
-int8_t rb_write(rb_t *rb, frame_head_t *frame_head,uint8_t *data);
+int8_t rb_write(rb_t *rb, frame_head_t *frame_head,uint8_t *data,rt_sem_t sem);
 int8_t rb_read(rb_t *rb,uint8_t *data,uint16_t data_len,frame_head_t *frame_head);
 void rb_ITcallback(rb_t *rb);//中断回调处理函数,直接放在对应的hal中断回调服务函数中
 

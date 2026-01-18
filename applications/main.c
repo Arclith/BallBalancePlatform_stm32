@@ -54,41 +54,13 @@ void print_flash_info(void)
 
 
 int main(void){  
-    GPIO_InitTypeDef GPIO_InitStruct = {0};
-    GPIO_InitStruct.Pin = GPIO_PIN_12;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-    HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12, GPIO_PIN_RESET);
-    hal_uart1_link();
-    oled_init();
-    oled_set_cursor(1,1);
-    print_flash_info();
-    servo_init();
-    encoder_init();
-    
-    // 初始化 MPU6050 句柄并配置量程
-    mpu6050_handle_t mpu_h = {
-        .gyro_fs = MPU_GYRO_FS_500,
-        .accel_fs = MPU_ACCEL_FS_2
-    };
-    mpu_init(&mpu_h);
 
-    LOG_I("system initialized.");
-    float ax =0, ay, az, gx, gy, gz, temp;
-    rt_tick_t last_tick = rt_tick_get(); // 获取当前系统滴答数
-    const rt_tick_t period = rt_tick_from_millisecond(20); // 设置 20ms (50Hz) 的周期
-    int16_t encoder_count = 0;
-    float angle;
+
+
+
     while (1)
     {
-        angle = encoder_count % 80 / 80.0f * 360.0f ;
-        servo_set_angle(angle);
-        oled_write_str_at(1,1,"Count:");
-        oled_write_int(encoder_count = encoder_read(),8);
-        oled_write_str_at(2,1,"angle:");
-        oled_write_float(angle,8);
-         rt_thread_mdelay(100);
+        rt_thread_delay(10000);
     }
     return RT_EOK;
 }

@@ -59,15 +59,19 @@ void uart1_receive_str(uint8_t *str){
     HAL_UART_Receive(&huart1,  str, strlen((char*)str), 1000);
 }
  
+void uart1_send_bytes(const uint8_t *buf, uint16_t len)
+{
+    HAL_UART_Transmit(&huart1, (uint8_t *)buf, len, 50);
+}
+
+/**
+ * @brief 发送 4 字节的 float 数据（仅发送 float 的原始 4 字节，不包含头或校验）
+ * @param f 要发送的单精度浮点数（小端字节序）
+ *
+ * 说明：该函数只发送 float 的 4 字节表示，帧头与校验需由上层组装并发送。
+ */
 void uart1_send_float(float f){
-    uint8_t head[] = {0xAA, 0xBB, 0xCC};
     uint8_t buf[4];
     rt_memcpy(buf, &f, 4);
-    
-    uint8_t sum = 0;
-    for(int i=0; i<4; i++) sum += buf[i];
-
-    HAL_UART_Transmit(&huart1, head, 3, 10);
-    HAL_UART_Transmit(&huart1, buf, 4, 10);
-    HAL_UART_Transmit(&huart1, &sum, 1, 10);
+    HAL_UART_Transmit(&huart1, buf, 4, 50);
 }

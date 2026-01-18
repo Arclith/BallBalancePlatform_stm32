@@ -7,6 +7,14 @@ extern "C" {
 
 #include "stm32f1xx_hal.h"
 
+
+enum{
+    menu,
+    debug
+};
+#define PAGE_COUNT 2
+extern uint8_t oled_state;
+
 /**
  * @brief OLED 寻址模式枚举
  */
@@ -80,7 +88,7 @@ void oled_write_int_at(uint8_t row, uint8_t col, int num, uint8_t width);
 /**
  * @brief 在当前位置写入浮点数
  * @param val 浮点数值
- * @param width 浮点数显示宽度
+ * @param width 浮点数显示宽度(包含小数点)
  */
 void oled_write_float(float val, uint8_t width);
 
@@ -89,7 +97,7 @@ void oled_write_float(float val, uint8_t width);
  * @param row 行号
  * @param col 列号
  * @param val 浮点数值
- * @param width 浮点数显示宽度
+ * @param width 浮点数显示宽度(包含小数点)
  */
 void oled_write_float_at(uint8_t row, uint8_t col, float val, uint8_t width);
 
@@ -112,6 +120,14 @@ void oled_clear_at(uint8_t row, uint8_t col, uint8_t len);
  */
 void oled_clear_line(uint8_t row);
 
+/**
+ * @brief 清除指定位置的一个字符
+ * @param row 行号
+ * @param col 列号
+ */
+void oled_clear_word(uint8_t row, uint8_t col);
+
+void oled_write_tri(uint8_t row,uint8_t col);   
 
 #ifdef __cplusplus
 }

@@ -7,7 +7,7 @@
 #include "string.h"
 #include "ring_buff.h"
 #include "oled.h"
-#include "drive_init.h"
+#include "shared_drive_init.h"
 #include "mylib.h"
 
 #define DBG_TAG "oled"
@@ -16,6 +16,8 @@
 
 void oled_send_command(uint8_t command);
 void oled_clear(void);
+
+const uint8_t oled_frame[3][1025];   //帧数据
 
 
 void oled_init(){
@@ -46,7 +48,7 @@ void oled_send_command(uint8_t command){
         .device = oled,
         .magic = 6,
     };
-    while(rb_write(&rb_i2c1,&frame_head,(uint8_t[]){ 0x00, command }) == -1){
+    while(rb_write(&rb_i2c1,&frame_head,(uint8_t[]){ 0x00, command },my_hi2c1.i2c_sem) == -1){
         LOG_D(" rb command full");
     };
 }
@@ -67,8 +69,13 @@ void oled_set_inverse(uint8_t on){
 }
 
 void oled_write_str( const uint8_t *str){
-    uint8_t len=strlen((const char*)str);
-    uint8_t data[121];//最大发送20个字符
+    uint8_t len = strlen((const char*)str);
+    /* 限制字符串长度，避免 data 数组溢出（最多发送 20 字符） */
+    if (len > 20) {
+        LOG_W("oled_write_str: input len=%d exceeds 20, truncating", len);
+        len = 20;
+    }
+    uint8_t data[121]; // 最大发送 20 个字符 (6*20+1=121)
     frame_head_t frame_head = {
         .data_len = 6*len+1,
         .mode = DMA,
@@ -81,7 +88,7 @@ void oled_write_str( const uint8_t *str){
             data[6*i+j+1]=OLED_F6x8[str[i]-' '][j];
         }
     }
-    while(rb_write(&rb_i2c1,&frame_head,data) == -1){
+    while(rb_write(&rb_i2c1,&frame_head,data,my_hi2c1.i2c_sem) == -1){
         //rt_kprintf(" rb data full\n");
     };
 }
@@ -102,7 +109,7 @@ void oled_write_str_at(uint8_t row,uint8_t col,const uint8_t *str){
 void oled_clear(void){
     frame_head_t frame_head = {
         .data_len = 129,
-        .mode = IT,
+        .mode = DMA,
         .device = oled,
         .magic = 6,
     };
@@ -110,7 +117,7 @@ void oled_clear(void){
     data[0] = 0x40;
     for(int i = 1; i < 9; i++){
         oled_set_cursor(i, 1);
-        while(rb_write(&rb_i2c1,&frame_head,data) == -1){
+        while(rb_write(&rb_i2c1,&frame_head,data,my_hi2c1.i2c_sem) == -1){
             LOG_D(" rb clear full");
         }
     }     
@@ -127,7 +134,7 @@ void oled_clear_at(uint8_t row,uint8_t col,uint8_t len){
     data[0] = 0x40;
     rt_memset(&data[1],0,6*len);
     oled_set_cursor(row,col);
-    while(rb_write(&rb_i2c1,&frame_head,data) == -1){
+    while(rb_write(&rb_i2c1,&frame_head,data,my_hi2c1.i2c_sem) == -1){
         LOG_D(" rb clear_at full");
     }     
 }
@@ -162,4 +169,43 @@ void oled_write_float_at(uint8_t row, uint8_t col, float val, uint8_t width) {
 
 void oled_clear_line(uint8_t row){
     oled_clear_at(row,1,21);
+}
+
+void oled_clear_word(uint8_t row, uint8_t col){
+        oled_clear_at(row,col,1);
+}
+
+void oled_write_tri(uint8_t row,uint8_t col){
+    oled_write_str_at(row,col,(uint8_t *)"\x7F");
+}
+
+void oled_update_screen(uint8_t key){
+    frame_head_t frame_head = {
+        .data_len = 1025,
+        .mode = DMA,
+        .device = oled,
+        .magic = 6,
+    };
+    oled_set_cursor(1,1);
+    while(rb_write(&rb_i2c1,&frame_head,oled_frame[key],my_hi2c1.i2c_sem) == -1){
+        LOG_D(" rb update full");
+    }     
+}
+
+void oled_inverse_line(uint8_t key,uint8_t row){
+    frame_head_t frame_head = {
+        .data_len = 129,
+        .mode = DMA,
+        .device = oled,
+        .magic = 6,
+    };
+    uint8_t data[129];
+    data[0]=0x40;
+    for(int8_t i=0;i<128;i++){
+        data[i+1]=~oled_frame[key][(row-1)*128+1+i];
+    }
+    oled_set_cursor(row,1);
+    while(rb_write(&rb_i2c1,&frame_head,data,my_hi2c1.i2c_sem) == -1){
+        LOG_D(" rb inverse full");
+    }
 }
