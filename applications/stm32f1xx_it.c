@@ -1,6 +1,9 @@
 #include "stm32f1xx_hal.h"
 #include <rtthread.h>
 #include "shared_drive_init.h"
+#include "stdbool.h"
+
+
 
 
 
@@ -29,5 +32,15 @@ void DMA1_Channel7_IRQHandler(void)
 {
     rt_interrupt_enter();
     HAL_DMA_IRQHandler(&my_hi2c1.hdma_rx);
+    rt_interrupt_leave();
+}
+
+
+void USART3_IRQHandler(void)
+{
+    rt_interrupt_enter();
+
+   HAL_UART_IRQHandler(&my_huart3.huart);
+
     rt_interrupt_leave();
 }

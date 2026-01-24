@@ -4,30 +4,35 @@
 #include "keypad.h"
 #include <stdbool.h>
 
+#define DBG_TAG "oled_thread"
+#define DBG_LVL DBG_INFO
+#include <rtdbg.h>
+
 static rt_thread_t oled_thread = RT_NULL;
-extern float p;
-extern float i;
-extern float d;
+extern float p,i,d;
 extern bool test_mode;
 extern rt_sem_t keypad_sem;
+extern float ax, ay, az, temp;
+extern bool data_analysis_mode;
 
 extern struct rt_mailbox mb_to_oled;
 uint8_t oled_state = menu;
 static rt_tick_t idle_tick = 0;
 static uint32_t tick = 0;
 
-float cpu_load = 0.0f;
+float cpu_load = 100.0f;
 
 void cpu_load_cal(void){
-    if(tick - rt_tick_get()) idle_tick++;
-    tick = rt_tick_get();
-    uint8_t derta_tick = tick % 1000;
-    static uint8_t i = 1;
-    cpu_load = 100.0f - ((idle_tick * 100.0f) / derta_tick);
-    if(tick >= 1000 * i){
-        idle_tick = 0;
-        i++;
+    static rt_tick_t last_tick = 0;
+    static uint32_t cnt = 0;
+    const uint32_t max_cnt = 465726;
+    if(rt_tick_get() - last_tick >= 1000){
+        LOG_D("max_cnt:%d",cnt);
+        cpu_load = 100.0f - (cnt * 100.0f / max_cnt);
+        cnt = 0;
+        last_tick = rt_tick_get();
     }
+    cnt++;
 }
 
 static void oled_thread_entry(void *parameter)
@@ -39,14 +44,24 @@ static void oled_thread_entry(void *parameter)
     uint8_t x = 3, y = 4; 
 
     while (1)
-    {
+    {   
+
+#ifdef IDLE_CNT_TEST_ENABLE
+        rt_thread_delay(10000);
+#endif
+
         //接收按键消息
         if(rt_mb_recv(&mb_to_oled,&msg,0) == RT_EOK){
             switch (msg){
-                case KEY_PGUP: if(oled_state == PAGE_COUNT) break;
-                oled_state++; const_flag = 0; oled_clear();rt_sem_release(keypad_sem); break;
-                case KEY_PGDN: if(oled_state == 0) break;
-                oled_state--; const_flag = 0; oled_clear();rt_sem_release(keypad_sem); break;
+                case KEY_PGUP: 
+                oled_state = (oled_state + 1) % PAGE_COUNT;
+                 const_flag = 0; 
+                 oled_clear();
+                 rt_sem_release(keypad_sem); break;
+                case KEY_PGDN: 
+                oled_state = (oled_state + PAGE_COUNT - 1) % PAGE_COUNT;
+                 const_flag = 0; oled_clear();
+                rt_sem_release(keypad_sem); break;
             }
             if(oled_state == debug){
                 switch (msg){
@@ -54,7 +69,11 @@ static void oled_thread_entry(void *parameter)
                     case KEY_LEFT: oled_clear_word(x,y); y--; oled_write_tri(x,y); break;
                     case KEY_UP: oled_clear_word(x,y); x -= 2; oled_write_tri(x,y); break;
                     case KEY_DOWN: oled_clear_word(x,y); x += 2; oled_write_tri(x,y);break;
-
+                }
+            }
+            if(oled_state == mpu_data){
+                switch (msg){
+                    case KEY_OK: data_analysis_mode = !data_analysis_mode; break;
                 }
             }
 
@@ -85,9 +104,25 @@ static void oled_thread_entry(void *parameter)
                     const_flag = 1;
                 }
                 oled_write_int_at(2,10,encoder_read(),6);
-                uint32_t system_tick = rt_tick_get();
                 oled_write_float_at(4,10,cpu_load,4);
                 oled_write_int_at(6,13,test_mode ? 1 : 0,1);
+                break;
+            case mpu_data:
+                if(const_flag == 0){
+                    oled_write_str_at(1,7,"mpu_data");
+                    oled_write_str_at(2,1,"ax:");
+                    oled_write_str_at(3,1,"ay:");
+                    oled_write_str_at(4,1,"az:");
+                    oled_write_str_at(5,1,"temp:");
+                    oled_write_str_at(6,1,"data analysis:");
+                    const_flag = 1;
+                }
+                oled_write_float_at(2,4,ax,6);
+                oled_write_float_at(3,4,ay,6);
+                oled_write_float_at(4,4,az,6);
+                oled_write_float_at(5,6,temp,6);
+                oled_write_int_at(6,17,data_analysis_mode,1);
+                break;
         }
     rt_thread_delay(100);
     }

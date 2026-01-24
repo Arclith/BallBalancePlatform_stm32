@@ -18,6 +18,8 @@ typedef struct {
     uint8_t port:2;//外设号
     uint8_t IT:1; //是否使用中断
     uint8_t DMA:1;//是否使用DMA
+    rb_t rb;//环形缓冲区
+    rt_sem_t rx_sem;//用于接收同步的信号量
 } drive_base_t;
 
 
@@ -54,7 +56,7 @@ typedef struct my_hspi {
     DMA_HandleTypeDef hdma_rx;
 }my_hspi_handle_t;
 
-#define RB_SPI2_SIZE 1500
+#define RB_SPI2_SIZE 500
 #define SPI2_READ_TEMP_SIZE 129
 
 extern my_hspi_handle_t my_hspi2;
@@ -67,6 +69,30 @@ enum{
     w25q = 0,
 
 };
+
+//uart1
+
+typedef struct my_huart {
+    drive_base_t base;
+    UART_HandleTypeDef huart;
+    DMA_HandleTypeDef hdma_tx;
+    DMA_HandleTypeDef hdma_rx;
+}my_huart_handle_t;
+
+#define RB_UART1_SIZE 1024 
+#define UART1_READ_TEMP_SIZE 20
+extern my_huart_handle_t my_huart1;
+extern uint8_t uart1_buf[RB_UART1_SIZE];
+      
+#define RB_UART3_SIZE 256
+#define UART3_READ_TEMP_SIZE 20
+extern my_huart_handle_t my_huart3;
+extern uint8_t uart3_buf[RB_UART3_SIZE];
+
+
+
+void uart_init(my_huart_handle_t *my_huart);
+
 #ifdef __cplusplus
 }
 #endif

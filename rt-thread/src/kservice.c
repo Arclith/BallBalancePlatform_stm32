@@ -1182,6 +1182,8 @@ void rt_kputs(const char *str)
 #endif
 }
 
+#include "drv_uart.h"
+#include "shared_drive_init.h"
 /**
  * This function will print a formatted string on system console
  *
@@ -1203,6 +1205,7 @@ void rt_kprintf(const char *fmt, ...)
     if (length > RT_CONSOLEBUF_SIZE - 1)
         length = RT_CONSOLEBUF_SIZE - 1;
 #ifdef RT_USING_DEVICE
+
     if (_console_device == RT_NULL)
     {
         rt_hw_console_output(rt_log_buf);
@@ -1215,6 +1218,7 @@ void rt_kprintf(const char *fmt, ...)
         rt_device_write(_console_device, 0, rt_log_buf, length);
         _console_device->open_flag = old_flag;
     }
+
 #else
     rt_hw_console_output(rt_log_buf);
 #endif

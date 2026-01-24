@@ -13,6 +13,7 @@
 #include "drv_common.h"
 #include "uart_config.h"
 #include "board.h"
+#include <stdbool.h>
 
 #ifdef RT_USING_SERIAL
 
@@ -790,17 +791,21 @@ static void dma_isr(struct rt_serial_device *serial)
 }
 #endif
 
+#include "drv_uart.h"
+extern bool data_analysis_mode;
+
 #if defined(BSP_USING_UART1)
 void USART1_IRQHandler(void)
 {
-    /* enter interrupt */
+   
     rt_interrupt_enter();
 
-    uart_isr(&(uart_obj[UART1_INDEX].serial));
-
-    /* leave interrupt */
+    if(data_analysis_mode) HAL_UART_IRQHandler(&my_huart1.huart);
+    else uart_isr(&(uart_obj[UART1_INDEX].serial));
+    
     rt_interrupt_leave();
 }
+
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_UART1_RX_USING_DMA)
 void UART1_DMA_RX_IRQHandler(void)
 {

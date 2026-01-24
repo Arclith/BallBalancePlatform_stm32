@@ -10,6 +10,7 @@
 
 #include "drv_common.h"
 #include "board.h"
+#include "shared_drive_init.h"
 
 #ifdef RT_USING_FINSH
 #include <finsh.h>

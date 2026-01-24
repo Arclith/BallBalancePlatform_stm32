@@ -64,7 +64,7 @@ void mpu_read(mpu6050_handle_t *handle, float *ax, float *ay, float *az,
     HAL_StatusTypeDef _ret = HAL_I2C_Mem_Read_DMA(&my_hi2c1.hi2c, 0x68 << 1, 0x3B, I2C_MEMADD_SIZE_8BIT, mpu_dma_buf, 14);
     rt_sem_release(my_hi2c1.i2c_sem);
     if (_ret != HAL_OK) {
-        LOG_D("MPU read error %d", _ret);
+        LOG_E("MPU read error %d", _ret);
         return; 
     }
 

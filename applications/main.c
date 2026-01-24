@@ -9,7 +9,7 @@
  */
 
 #include <rtthread.h>
-#include "serial.h"
+#include "drv_uart.h"
 
 #define DBG_TAG "main"
 #define DBG_LVL DBG_LOG

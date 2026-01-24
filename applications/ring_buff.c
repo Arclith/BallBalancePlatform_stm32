@@ -57,7 +57,7 @@ int8_t rb_write(rb_t *rb, frame_head_t *frame_head, uint8_t *data,rt_sem_t sem)
         rb->write = (rb->write + sizeof(frame_head_t) + frame_head->data_len) % rb->max_len;
     }
     if(rb->isfree){
-        rt_sem_take(sem, RT_WAITING_FOREVER);
+        if(sem != NULL) rt_sem_take(sem, RT_WAITING_FOREVER);
         rb->data_handler(rb);
     }
     return 0;

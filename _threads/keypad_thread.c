@@ -3,7 +3,7 @@
 #include "keypad.h"
 
 #define DBG_TAG "keypad_thread"
-#define DBG_LVL DBG_LOG
+#define DBG_LVL DBG_INFO
 #include <rtdbg.h>
 
 #define MB_TO_OLED_SIZE 4  
@@ -37,6 +37,11 @@ static void keypad_thread_entry(void *parameter){
     
     while (1)
     {
+
+#ifdef IDLE_CNT_TEST_ENABLE
+        rt_thread_delay(10000);
+#endif
+
         keypad_update(&keypad);
         rt_thread_mdelay(20); 
     }

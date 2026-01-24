@@ -10,9 +10,10 @@ extern "C" {
 
 enum{
     menu,
-    debug
+    debug,
+    mpu_data
 };
-#define PAGE_COUNT 2
+#define PAGE_COUNT 3
 extern uint8_t oled_state;
 
 /**

@@ -2,7 +2,8 @@
 #include <rtthread.h>
 #include "mpu6050.h"
 #include "shared_drive_init.h"
-#include "serial.h"
+#include "drv_uart.h"
+#include <stdbool.h>
 
 extern my_hi2c_handle_t my_hi2c1;
 mpu6050_handle_t mpu_handle = {
@@ -12,35 +13,32 @@ mpu6050_handle_t mpu_handle = {
 };
 
 static rt_thread_t mpu_thread = RT_NULL;
+bool data_analysis_mode = false;
+float ax, ay, az, gx, gy, gz, temp;
 
-void data_analyze(float f){
-    /*
-     * 在此处实现完整的发送帧格式：
-     * [0xAA,0xBB,0xCC] + 4 字节 float(little-endian) + checksum
-     * checksum = sum(data_bytes) & 0xFF
-     * 注意：我们使用 uart1_send_bytes/uart1_send_float 提供的底层发送接口
-     */
-    uint8_t header[3] = {0xAA, 0xBB, 0xCC};
-    uint8_t fbuf[4];
-    rt_memcpy(fbuf, &f, 4); /* 小端平台：内存拷贝即为 little-endian 序列 */
-
-    uint8_t sum = 0;
-    for (int i = 0; i < 4; i++) sum += fbuf[i];
-
-    /* 先发送头，再发送 float 原始字节，最后发送校验 */
-    uart1_send_bytes(header, 3);
-    uart1_send_bytes(fbuf, 4);
-    uart1_send_bytes(&sum, 1);
+void data_analyze(float f,bool mode){
+    
+    if(!mode) return;
+    uint8_t buf[8] = {0xAA, 0xBB, 0xCC};
+    rt_memcpy(buf + 3, &f, 4);
+    for (int i = 0; i < 4; i++) buf[7] += buf[i + 3];
+    uart_send_buf(&my_huart1, buf, 8);
 }
 
-void mpu_thread_entry(void *parameter)
-{   float ax, ay, az, gx, gy, gz, temp;
+void mpu_thread_entry(void *parameter){  
+    uart_init(&my_huart1);
     mpu_init(&mpu_handle);
-    hal_uart1_link();
+    mpu_set_dlpf(MPU_DLPF_5HZ);
     while (1)
     {
+
+#ifdef IDLE_CNT_TEST_ENABLE
+        rt_thread_delay(10000);
+#endif
+
         mpu_read(&mpu_handle, &ax, &ay, &az, &gx, &gy, &gz, &temp);
-        rt_thread_delay(10);
+        data_analyze(ax, data_analysis_mode);
+        rt_thread_delay(1);
     }
 }
 

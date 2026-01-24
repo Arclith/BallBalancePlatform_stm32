@@ -30,6 +30,19 @@ RT_WEAK void rt_hw_board_init()
     /* Set the shell console output device */
 #if defined(RT_USING_DEVICE) && defined(RT_USING_CONSOLE)
     rt_console_set_device(RT_CONSOLE_DEVICE_NAME);
+#if defined(RT_SERIAL_USING_DMA)
+    /* try to reopen console device with DMA TX if supported */
+    do
+    {
+        rt_device_t dev = rt_console_get_device();
+        if (dev != RT_NULL && (dev->flag & RT_DEVICE_FLAG_DMA_TX))
+        {
+            /* reopen with DMA TX flag */
+            rt_device_close(dev);
+            rt_device_open(dev, RT_DEVICE_OFLAG_RDWR | RT_DEVICE_FLAG_STREAM | RT_DEVICE_FLAG_DMA_TX);
+        }
+    } while (0);
+#endif
 #endif
 
     /* Board underlying hardware initialization */

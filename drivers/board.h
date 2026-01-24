@@ -69,6 +69,8 @@ extern "C"
 #define BSP_USING_UART1
 #define BSP_UART1_TX_PIN       "PA9"
 #define BSP_UART1_RX_PIN       "PA10"
+/* enable UART1 TX DMA (used for console DMA TX) */
+//#define BSP_UART1_TX_USING_DMA
 
 /*-------------------------- UART CONFIG END --------------------------*/
 

@@ -34,11 +34,40 @@ my_hspi_handle_t my_hspi2 = {
     .hdma_rx = {0},
 };
 
+my_huart_handle_t my_huart1 = {
+    .base = {
+        .count = 0,
+        .port = 1, 
+        .IT = 1,
+        .DMA = 1,
+        .rb = {0},
+    },
+    .huart = {0},
+    .hdma_tx = {0},
+    .hdma_rx = {0},
+};
+
+my_huart_handle_t my_huart3 = {
+    .base = {
+        .count = 0,
+        .port = 3, 
+        .IT = 1,
+        .DMA = 1,
+        .rb = {0},
+        .rx_sem = RT_NULL,
+    },
+    .huart = {0},
+    .hdma_tx = {0},
+    .hdma_rx = {0},
+};
+
 rb_t rb_i2c1;
 rb_t rb_spi2;
 
 uint8_t i2c1_buf[RB_I2C1_SIZE];
 uint8_t spi2_buf[RB_SPI2_SIZE];
+uint8_t uart1_buf[RB_UART1_SIZE];
+uint8_t uart3_buf[RB_UART3_SIZE];
 
 void rb_i2c1_handler(rb_t *rb){
     if(rb->read == rb->write){
@@ -230,7 +259,130 @@ void spi_init(my_hspi_handle_t *my_hspi){
                 return;
             }
         }
+    }
+    my_hspi->base.count++;
+}
+
+void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi){
+    rb_ITcallback(&rb_spi2);
+}
+
+extern uint8_t tx_flag;
+void rb_uart1_handler(rb_t *rb){
+
+    if(rb->read == rb->write){
+        rb->isfree=1;
+        return;
     }else{
-        my_hspi->base.count++;
+        rb->isfree=0;
+        static uint8_t temp_buf[UART1_READ_TEMP_SIZE];
+        frame_head_t frame_head;
+        int8_t ret = rb_read(rb,temp_buf,UART1_READ_TEMP_SIZE,&frame_head);
+        if(ret < 0){
+            LOG_E("RB_spi Read Error! FrameLen:%d, BufSize:%d", 
+                        frame_head.data_len, UART1_READ_TEMP_SIZE);
+             return;
+        }
+        if(frame_head.mode == IT){
+            while(HAL_UART_Transmit_IT(&my_huart1.huart, temp_buf, frame_head.data_len) != HAL_OK){
+                LOG_D("uart1 IT transmit error");
+            }
+        }
+        if(frame_head.mode == DMA) {
+            while(HAL_UART_Transmit_DMA(&my_huart1.huart, temp_buf, frame_head.data_len) != HAL_OK){
+                LOG_D("uart1 DMA transmit error");
+        
+            }    
+        }
+    }
+}
+
+void rb_uart3_handler(rb_t *rb){
+
+    if(rb->read == rb->write){
+        rb->isfree=1;
+        return;
+    }else{
+        rb->isfree=0;
+        static uint8_t temp_buf[UART3_READ_TEMP_SIZE];
+        frame_head_t frame_head;
+        int8_t ret = rb_read(rb,temp_buf,UART3_READ_TEMP_SIZE,&frame_head);
+        if(ret < 0){
+            LOG_E("RB_spi Read Error! FrameLen:%d, BufSize:%d", 
+                        frame_head.data_len, UART3_READ_TEMP_SIZE);
+             return;
+        }
+        if(frame_head.mode == IT){
+            while(HAL_UART_Transmit_IT(&my_huart3.huart, temp_buf, frame_head.data_len) != HAL_OK){
+                LOG_D("uart1 IT transmit error");
+            }
+        }
+        if(frame_head.mode == DMA) {
+            while(HAL_UART_Transmit_DMA(&my_huart3.huart, temp_buf, frame_head.data_len) != HAL_OK){
+                LOG_D("uart1 DMA transmit error");
+        
+            }    
+        }
+    }
+}
+
+
+
+void uart_init(my_huart_handle_t *my_huart){
+    if(my_huart->base.count == 0){
+
+        //初始化uart1
+        if(my_huart->base.port == 1){
+
+            rb_init(&my_huart->base.rb,uart1_buf,RB_UART1_SIZE,rb_uart1_handler);
+
+            //uart1已经被rtthread初始化,直接使用
+            my_huart->huart.Instance = USART1;
+            my_huart->huart.gState = HAL_UART_STATE_READY;
+            my_huart->huart.RxState = HAL_UART_STATE_READY;
+            }
+        if(my_huart->base.port == 3){
+
+            __HAL_RCC_GPIOB_CLK_ENABLE();
+            GPIO_InitTypeDef GPIO_InitStruct = {0};
+            GPIO_InitStruct.Pin = GPIO_PIN_10;
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP; 
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH; 
+            GPIO_InitStruct.Pull = GPIO_PULLUP;
+            HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+            GPIO_InitStruct.Pin = GPIO_PIN_11; 
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_INPUT; 
+            GPIO_InitStruct.Pull = GPIO_PULLUP;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH; 
+            HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+            rb_init(&my_huart->base.rb,uart3_buf,RB_UART3_SIZE,rb_uart3_handler);
+            my_huart->base.rx_sem = rt_sem_create("uart3_rx_sem",0,RT_IPC_FLAG_FIFO);
+
+            my_huart->huart.Instance = USART3;
+            my_huart->huart.Init.BaudRate = 115200;
+            my_huart->huart.Init.WordLength = UART_WORDLENGTH_8B;
+            my_huart->huart.Init.StopBits = UART_STOPBITS_1;
+            my_huart->huart.Init.Parity = UART_PARITY_NONE;
+            my_huart->huart.Init.Mode = UART_MODE_TX_RX;
+            my_huart->huart.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+            my_huart->huart.Init.OverSampling = UART_OVERSAMPLING_16;
+
+            __HAL_RCC_USART3_CLK_ENABLE();
+            HAL_NVIC_SetPriority(USART3_IRQn, 1, 0);
+            HAL_NVIC_EnableIRQ(USART3_IRQn);
+            if (HAL_UART_Init(&my_huart->huart) != HAL_OK){
+                LOG_E("UART3 init error");
+                return;
+            }
+        }
+    }
+    my_huart->base.count++;
+}
+
+void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart){
+    if(huart->Instance == USART1){
+        rb_ITcallback(&my_huart1.base.rb);
     }
 }

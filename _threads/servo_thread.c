@@ -60,6 +60,10 @@ void servo_thread_entry(void *_parameter){
     encoder_init();
     while (1)
     {
+
+#ifdef IDLE_CNT_TEST_ENABLE
+        rt_thread_delay(10000);
+#endif
            //接收按键消息
         if(rt_mb_recv(&mb_to_servo,&msg,0) == RT_EOK){
             rt_sem_take(keypad_sem,1000);
@@ -107,7 +111,7 @@ int servo_thread_init(){
                                 servo_thread_entry,
                                    RT_NULL,
                                    512,
-                                   16,
+                                   25,
                                    10);
 
     rt_thread_startup(servo_thread);

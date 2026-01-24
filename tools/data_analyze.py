@@ -15,7 +15,7 @@ BAUD_RATE = 115200
 RECORD_TIME = 10      # 采集时长（秒）
 ENABLE_FILTER = True  # 是否开启软件滤波
 CUTOFF_FREQ = 10.0     # 截止频率 (Hz)，只保留 5Hz 以下的信号
-FFT_POINTS = 512     # FFT 补零点数，建议设为 2 的幂次 (如 1024, 2048)
+FFT_POINTS = 8192     # FFT 补零点数，建议设为 2 的幂次 (如 1024, 2048)
 # ----------------
 
 def lowpass_filter(data, cutoff, fs, order=5):
@@ -144,12 +144,22 @@ def analyze_data(data):
     plt.legend()
     plt.grid(True)
     
-    # 标注最大频率点
-    if peak_amp > 0.001: 
-        plt.annotate(f'Peak: {xf[max_idx]:.2f}Hz', 
-                     xy=(xf[max_idx], peak_amp), 
-                     xytext=(xf[max_idx]+1, peak_amp),
-                     arrowprops=dict(facecolor='black', shrink=0.05))
+    # 将频谱横轴限制到 0 - 50 Hz（如果采样率导致奈奎斯特频率 < 50Hz，则限制到实际最大频率）
+    ax_freq = plt.gca()
+    max_x = min(50.0, float(xf[-1]) if len(xf) > 0 else 50.0)
+    ax_freq.set_xlim(0.0, max_x)
+
+    # 标注最大频率点：如果峰值在可视范围内则直接标注，若峰值超出 50Hz 则在图右侧标注并说明真实频率
+    if peak_amp > 0.001:
+        peak_x = float(xf[max_idx])
+        if peak_x <= max_x:
+            ax_freq.annotate(f'Peak: {peak_x:.2f}Hz', xy=(peak_x, peak_amp), xytext=(peak_x + 1, peak_amp),
+                             arrowprops=dict(facecolor='black', shrink=0.05))
+        else:
+            # 在视图右侧靠内的位置标注并显示真实频率
+            ann_x = max_x * 0.95
+            ax_freq.annotate(f'Peak: {peak_x:.2f}Hz (out of view)', xy=(ann_x, peak_amp), xytext=(ann_x - (max_x*0.1), peak_amp),
+                             arrowprops=dict(facecolor='black', shrink=0.05))
 
     # 启用交互式光标
     cursor = mplcursors.cursor(hover=True)
@@ -157,41 +167,141 @@ def analyze_data(data):
     def _(sel):
         sel.annotation.set_text(f"X: {sel.target[0]:.2f}\nY: {sel.target[1]:.4f}")
 
-    # --- 添加类似 MATLAB 的滚轮缩放功能 ---
-    def zoom_factory(ax, base_scale=2.):
+    # --- MATLAB 风格的独立平移/缩放交互 ---
+    # 实现要点：
+    # - 左键按住并拖动在当前子图上实现平移（仅影响被拖动的子图）
+    # - 鼠标滚轮在当前子图上实现以鼠标位置为中心的缩放（仅影响被操作的子图）
+    class PanZoomInteractor:
+        def __init__(self, fig, base_scale=2.0, pan_button=1):
+            """
+            改进说明：
+            - 默认使用左键(pan_button=1)进行平移，和 MATLAB 更一致；
+            - 使用像素->数据坐标变换计算平移，避免 data coords 在某些后端为 None 的问题；
+            - 支持双击重置视图；在工具栏激活时不拦截事件以保留默认工具行为。
+            """
+            self.fig = fig
+            self.base_scale = base_scale
+            self.pan_button = pan_button
+            self._press = None  # (ax, xpress_pix, ypress_pix, xlim, ylim, trans)
+            # 存储每个轴的初始范围以便双击重置
+            self._init_lims = {}
+            fig.canvas.mpl_connect('button_press_event', self.on_press)
+            fig.canvas.mpl_connect('button_release_event', self.on_release)
+            fig.canvas.mpl_connect('motion_notify_event', self.on_motion)
+
+        def _toolbar_is_active(self):
+            try:
+                toolbar = getattr(self.fig.canvas.manager, 'toolbar', None)
+                if toolbar is None:
+                    return False
+                mode = getattr(toolbar, 'mode', '')
+                return bool(mode)
+            except Exception:
+                return False
+
+        def on_press(self, event):
+            # 双击重置视图
+            if event.dblclick and event.inaxes is not None:
+                ax = event.inaxes
+                if ax in self._init_lims:
+                    ax.set_xlim(self._init_lims[ax][0])
+                    ax.set_ylim(self._init_lims[ax][1])
+                    ax.figure.canvas.draw_idle()
+                return
+
+            if event.inaxes is None or self._toolbar_is_active():
+                return
+
+            # 仅在指定按键按下时开始平移
+            if event.button == self.pan_button:
+                ax = event.inaxes
+                # 保存初始范围（第一次按下时）
+                if ax not in self._init_lims:
+                    self._init_lims[ax] = (ax.get_xlim(), ax.get_ylim())
+                # 使用像素坐标来避免 data coords 为 None 的问题
+                self._press = (ax, event.x, event.y, ax.get_xlim(), ax.get_ylim(), ax.transData)
+
+        def on_release(self, event):
+            self._press = None
+
+        def on_motion(self, event):
+            if self._press is None:
+                return
+            ax, xpress, ypress, xlim0, ylim0, trans = self._press
+            if event.inaxes != ax:
+                return
+            if event.x is None or event.y is None:
+                return
+            # 将像素位移转换为数据坐标位移：逆变换当前像素到数据
+            inv = ax.transData.inverted()
+            x0_data, y0_data = inv.transform((xpress, ypress))
+            x1_data, y1_data = inv.transform((event.x, event.y))
+            dx = x1_data - x0_data
+            dy = y1_data - y0_data
+            ax.set_xlim(xlim0[0] - dx, xlim0[1] - dx)
+            ax.set_ylim(ylim0[0] - dy, ylim0[1] - dy)
+            ax.figure.canvas.draw_idle()
+
+        
+
+    # 在当前图形上创建交互器（作用于所有子图，但每次只影响鼠标所在子图）
+    # 使用左键拖拽进行平移（MATLAB 更常用的交互），缩放基数为 2
+    inter = PanZoomInteractor(plt.gcf(), base_scale=2.0, pan_button=1)
+
+    # 恢复并使用每个子图独立的滚轮缩放（接近最初实现，但只作用于 event.inaxes）
+    def zoom_factory(ax, base_scale=2.0):
         def zoom_fun(event):
-            # 获取当前坐标轴范围
-            cur_xlim = ax.get_xlim()
-            cur_ylim = ax.get_ylim()
-            xdata = event.xdata # 鼠标当前位置
-            ydata = event.ydata
-            if xdata is None or ydata is None: return
-            
-            if event.button == 'up':
-                # 放大
-                scale_factor = 1 / base_scale
-            elif event.button == 'down':
-                # 缩小
+            if event.inaxes != ax:
+                return
+            # 如果工具栏处于活动模式，交给工具栏处理
+            try:
+                toolbar = getattr(ax.figure.canvas.manager, 'toolbar', None)
+                if toolbar is not None and getattr(toolbar, 'mode', ''):
+                    return
+            except Exception:
+                pass
+
+            # 兼容不同后端：优先使用 event.step，其次使用 event.button
+            direction = None
+            step = getattr(event, 'step', None)
+            if step is not None:
+                direction = 'up' if step > 0 else 'down'
+            else:
+                btn = getattr(event, 'button', None)
+                if btn in ('up', 'down'):
+                    direction = btn
+                elif isinstance(btn, int):
+                    direction = 'up' if btn > 0 else 'down'
+
+            if direction == 'up':
+                scale_factor = 1.0 / base_scale
+            elif direction == 'down':
                 scale_factor = base_scale
             else:
-                scale_factor = 1
-            
+                return
+
+            xdata = event.xdata
+            ydata = event.ydata
+            if xdata is None or ydata is None:
+                return
+            cur_xlim = ax.get_xlim()
+            cur_ylim = ax.get_ylim()
             new_width = (cur_xlim[1] - cur_xlim[0]) * scale_factor
             new_height = (cur_ylim[1] - cur_ylim[0]) * scale_factor
-            
-            rel_x = (cur_xlim[1] - xdata) / (cur_xlim[1] - cur_xlim[0])
-            rel_y = (cur_ylim[1] - ydata) / (cur_ylim[1] - cur_ylim[0])
-            
-            ax.set_xlim([xdata - new_width * (1 - rel_x), xdata + new_width * (rel_x)])
-            ax.set_ylim([ydata - new_height * (1 - rel_y), ydata + new_height * (rel_y)])
-            plt.draw()
+
+            relx = (xdata - cur_xlim[0]) / (cur_xlim[1] - cur_xlim[0]) if cur_xlim[1] != cur_xlim[0] else 0.5
+            rely = (ydata - cur_ylim[0]) / (cur_ylim[1] - cur_ylim[0]) if cur_ylim[1] != cur_ylim[0] else 0.5
+
+            ax.set_xlim([xdata - relx * new_width, xdata + (1 - relx) * new_width])
+            ax.set_ylim([ydata - rely * new_height, ydata + (1 - rely) * new_height])
+            ax.figure.canvas.draw_idle()
 
         fig = ax.get_figure()
         fig.canvas.mpl_connect('scroll_event', zoom_fun)
 
-    # 为两个子图都添加滚轮缩放
+    # 为每个子图添加独立的滚轮缩放
     for ax in plt.gcf().axes:
-        zoom_factory(ax)
+        zoom_factory(ax, base_scale=2.0)
 
     plt.tight_layout()
     plt.show()
