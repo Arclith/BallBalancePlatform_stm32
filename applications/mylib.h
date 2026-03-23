@@ -47,6 +47,21 @@ int power(int base, uint8_t exp);
  */
 float power_float(float base, int exp);
 
+// PID 控制器结构体定义
+typedef struct {
+    float kp;
+    float ki;
+    float kd;
+    float target;
+    float error_sum;
+    float last_measure;
+    float output_limit;  // 输出限幅 (舵机角度限制)
+    float integral_limit;// 积分限幅
+} kpid_t;
+
+void pid_init(kpid_t *pid, float kp, float ki, float kd, float limit);
+float pid_calc(kpid_t *pid, float measure,float target,float dt_ms);
+void pid_reset(kpid_t *pid);
 
 #ifdef __cplusplus
 }

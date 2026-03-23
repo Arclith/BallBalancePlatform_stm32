@@ -16,6 +16,11 @@ extern float ax, ay, az, temp;
 extern bool data_analysis_mode;
 
 extern struct rt_mailbox mb_to_oled;
+extern float cam_fps, lcd_fps, fx, fy;
+extern float angle;
+extern float kalman_q;
+extern float kalman_r;
+
 uint8_t oled_state = menu;
 static rt_tick_t idle_tick = 0;
 static uint32_t tick = 0;
@@ -85,25 +90,25 @@ static void oled_thread_entry(void *parameter)
                 if(const_flag == 0){
                     oled_write_str_at(1,9,"debug");
                     oled_write_str_at(2,1,"p:");
-                    oled_write_str_at(4,1,"i:");
-                    oled_write_str_at(6,1,"d:");
+                    oled_write_str_at(4,1,"q:");
+                    oled_write_str_at(6,1,"r:");
                     oled_write_tri(x,y);
                     const_flag = 1;
                 }
                 oled_write_float_at(2,4,p,8);
-                oled_write_float_at(4,4,i,8);
-                oled_write_float_at(6,4,d,8);
+                oled_write_float_at(4,4,kalman_q,8);
+                oled_write_float_at(6,4,kalman_r,8);
                 break;
             case menu:
                 if(const_flag == 0){
                     oled_write_str_at(1,9,"menu");
-                    oled_write_str_at(2,1,"encoder:");
+                    oled_write_str_at(2,1,"angle:");
                     oled_write_str_at(4,1,"CPU_load:");
                     oled_write_str_at(4,14,"%");
                     oled_write_str_at(6,1,"servo_test:");
                     const_flag = 1;
                 }
-                oled_write_int_at(2,10,encoder_read(),6);
+                oled_write_float_at(2,8,angle,6);
                 oled_write_float_at(4,10,cpu_load,4);
                 oled_write_int_at(6,13,test_mode ? 1 : 0,1);
                 break;
@@ -123,8 +128,23 @@ static void oled_thread_entry(void *parameter)
                 oled_write_float_at(5,6,temp,6);
                 oled_write_int_at(6,17,data_analysis_mode,1);
                 break;
+            case esp_info:
+                if(const_flag == 0){
+                    oled_write_str_at(1,7,"esp_info");
+                    oled_write_str_at(2,1,"fps");
+                    oled_write_str_at(3,1,"cam:");
+                    oled_write_str_at(3,12,"lcd:");
+                                        oled_write_str_at(5,1,"x:");
+                    oled_write_str_at(7,1,"y:");
+                    const_flag = 1;
+                }
+                oled_write_float_at(3,6,cam_fps,5);
+                oled_write_float_at(3,17,lcd_fps,5);
+                oled_write_float_at(5,4,fx,7);
+                oled_write_float_at(7,4,fy,7);
+                break;
         }
-    rt_thread_delay(100);
+    rt_thread_delay(200);
     }
 }
 

@@ -60,18 +60,24 @@ uint8_t uart_receive(my_huart_handle_t *my_huart,
                     uint8_t* data_buf, 
                     uint16_t len,
                     uint16_t timeout_ms){
-    if(HAL_UART_Receive_IT(&my_huart->huart, data_buf, len) != HAL_OK){
-        LOG_E("HAL_UART_Receive_IT error");
-        return RT_ERROR;
-    }
-    if(rt_sem_take(my_huart->base.rx_sem, timeout_ms) != RT_EOK){
-        return RT_ETIMEOUT;
+    for(uint16_t i = 0; i < len; i++){
+        if(rt_sem_take(my_huart->base.rx_sem, timeout_ms) != RT_EOK){
+            return i;
+        }
+        rb_rx_read(&my_huart->rb_rx, &data_buf[i]);
     }
     return RT_EOK;
 }
 
+void uart_rx_buf_clear(my_huart_handle_t *my_huart){
+    rb_rx_clear(&my_huart->rb_rx);
+}
+
+extern uint8_t rx_buf;
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart){
     if(huart->Instance == USART3){
+        rb_rx_write(&my_huart3.rb_rx, &rx_buf);
+        HAL_UART_Receive_IT(&my_huart3.huart, &rx_buf, 1);
         rt_sem_release(my_huart3.base.rx_sem);
     }
 }

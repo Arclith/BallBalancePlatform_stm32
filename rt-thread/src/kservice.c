@@ -1182,8 +1182,7 @@ void rt_kputs(const char *str)
 #endif
 }
 
-#include "drv_uart.h"
-#include "shared_drive_init.h"
+
 /**
  * This function will print a formatted string on system console
  *

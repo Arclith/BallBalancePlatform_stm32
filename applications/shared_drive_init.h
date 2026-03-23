@@ -77,9 +77,10 @@ typedef struct my_huart {
     UART_HandleTypeDef huart;
     DMA_HandleTypeDef hdma_tx;
     DMA_HandleTypeDef hdma_rx;
+    rb_rx_t rb_rx;
 }my_huart_handle_t;
 
-#define RB_UART1_SIZE 1024 
+#define RB_UART1_SIZE 128 
 #define UART1_READ_TEMP_SIZE 20
 extern my_huart_handle_t my_huart1;
 extern uint8_t uart1_buf[RB_UART1_SIZE];
@@ -88,6 +89,9 @@ extern uint8_t uart1_buf[RB_UART1_SIZE];
 #define UART3_READ_TEMP_SIZE 20
 extern my_huart_handle_t my_huart3;
 extern uint8_t uart3_buf[RB_UART3_SIZE];
+
+#define RB_UART3_RX_SIZE 256
+extern uint8_t uart3_rx_buf[RB_UART3_RX_SIZE];
 
 
 

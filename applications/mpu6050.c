@@ -2,12 +2,12 @@
 #include "ring_buff.h"
 #include "shared_drive_init.h"
 #include <rtthread.h>
+#include <math.h>
 
 #define DBG_TAG "mpu"
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
 #include "mpu6050.h"
-
 
 // 灵敏度系数 (LSB/unit)
 #define MPU_GYRO_LSB_250        131.0f
@@ -19,6 +19,11 @@
 #define MPU_ACCEL_LSB_4         8192.0f
 #define MPU_ACCEL_LSB_8         4096.0f
 #define MPU_ACCEL_LSB_16        2048.0f
+
+// 假如这是你测到的平衡位置的加速度原始数据
+// 也就是当车体放平时，传感器测到的重力分量
+#define MPU_OFFSET_AX  1.1f
+#define MPU_OFFSET_AY  0.4f
 
 void mpu_write_reg(const uint8_t ra,const uint8_t data){
     frame_head_t frame_head = {
@@ -32,7 +37,7 @@ void mpu_write_reg(const uint8_t ra,const uint8_t data){
 }
 
 static uint8_t mpu_dma_buf[14];
-static struct rt_semaphore mpu_sem;
+struct rt_semaphore mpu_sem;
 
 void mpu_init(mpu6050_handle_t *handle)
 {
@@ -61,7 +66,7 @@ void mpu_read(mpu6050_handle_t *handle, float *ax, float *ay, float *az,
 
     // 启动DMA读取
     rt_sem_take(my_hi2c1.i2c_sem, RT_WAITING_FOREVER);
-    HAL_StatusTypeDef _ret = HAL_I2C_Mem_Read_DMA(&my_hi2c1.hi2c, 0x68 << 1, 0x3B, I2C_MEMADD_SIZE_8BIT, mpu_dma_buf, 14);
+    HAL_StatusTypeDef _ret = HAL_I2C_Mem_Read_IT(&my_hi2c1.hi2c, 0x68 << 1, 0x3B, I2C_MEMADD_SIZE_8BIT, mpu_dma_buf, 14);
     rt_sem_release(my_hi2c1.i2c_sem);
     if (_ret != HAL_OK) {
         LOG_E("MPU read error %d", _ret);
@@ -96,8 +101,36 @@ void mpu_read(mpu6050_handle_t *handle, float *ax, float *ay, float *az,
     if(gx != NULL) *gx  = ((int16_t)((mpu_dma_buf[8] << 8) | mpu_dma_buf[9])) / gyro_sens;
     if(gy != NULL) *gy  = ((int16_t)((mpu_dma_buf[10] << 8) | mpu_dma_buf[11])) / gyro_sens;
     if(gz != NULL) *gz  = ((int16_t)((mpu_dma_buf[12] << 8) | mpu_dma_buf[13])) / gyro_sens;
+
 }
 
+
+
+
+// 互补滤波系数，0.98 是经验值
+// angle = alpha * (angle + gyro * dt) + (1 - alpha) * accel_angle
+#define ALPHA 0.98f
+float mpu_angle_x;
+float mpu_angle_y;
+
+
+void mpu_get_angle(mpu6050_handle_t mpu_handle ,float dt)
+{
+    float ax, ay, az, gx, gy, gz;
+    
+    // 读取处理过的（已校准偏置）的数据
+    mpu_read(&mpu_handle, &ax, &ay, &az, &gx, &gy, &gz, NULL);
+
+    // 计算加速度计得到的角度 (弧度 -> 角度)
+    // atan2 返回 -pi 到 pi
+     mpu_angle_x = atan2f(ay, az) * 57.29578f;
+     mpu_angle_y = -atan2f(ax, sqrtf(ay*ay + az*az)) * 57.29578f;
+
+    // 互补滤波融合
+    // 陀螺仪积分: 当前角度 + 角速度(度/秒) * 时间(秒)
+    mpu_angle_x  = ALPHA * (mpu_angle_x  + gx * dt) + (1.0f - ALPHA) * mpu_angle_x;
+    mpu_angle_y = ALPHA * (mpu_angle_y + gy * dt) + (1.0f - ALPHA) * mpu_angle_y;
+}
 
 // DMA完成回调
 void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c)

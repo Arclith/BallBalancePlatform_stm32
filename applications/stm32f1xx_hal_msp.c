@@ -13,15 +13,16 @@ void HAL_I2C_MspInit(I2C_HandleTypeDef *hi2c)
         GPIO_InitStruct.Mode=GPIO_MODE_AF_OD;
         GPIO_InitStruct.Pin=GPIO_PIN_6|GPIO_PIN_7;
         GPIO_InitStruct.Pull=GPIO_PULLUP;
-        GPIO_InitStruct.Speed=GPIO_SPEED_FREQ_HIGH;
+        GPIO_InitStruct.Speed=GPIO_SPEED_FREQ_LOW;
         HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
         if(my_hi2c1.base.IT) {
-        // 配置中断
-        HAL_NVIC_SetPriority(I2C1_EV_IRQn, 0, 0);
-        HAL_NVIC_EnableIRQ(I2C1_EV_IRQn);
-        HAL_NVIC_SetPriority(I2C1_ER_IRQn, 0, 0);
+        // 配置中断. ERROR 优先级必须高于 EVENT 优先级！这样 NACK 等错误发生时才能可靠触发 callback!
+        HAL_NVIC_SetPriority(I2C1_ER_IRQn, 1, 0);
         HAL_NVIC_EnableIRQ(I2C1_ER_IRQn);
+        
+        HAL_NVIC_SetPriority(I2C1_EV_IRQn, 2, 0);
+        HAL_NVIC_EnableIRQ(I2C1_EV_IRQn);
         }
     }
 }

@@ -1,4 +1,5 @@
 #include "stm32f1xx_hal.h"
+#include "mylib.h"
 
 
 
@@ -75,6 +76,44 @@ float power_float(float base, int exp) {
     
     if (exp < 0) return 1.0f / res;
     return res;
+}
+
+void pid_init(kpid_t *pid, float kp, float ki, float kd, float limit) {
+    pid->kp = kp;
+    pid->ki = ki;
+    pid->kd = kd;
+    pid->error_sum = 0;
+    pid->last_measure = 0;
+    pid->output_limit = limit;
+    pid->integral_limit = limit * 0.8f; // 经验值：积分限幅通常比总输出小一点
+}
+
+void pid_reset(kpid_t *pid) {
+    pid->error_sum = 0;
+    pid->last_measure = 0;
+}
+
+float pid_calc(kpid_t *pid, float measure,float target,float dt_ms) {
+    pid->target = target;
+    float error = pid->target - measure;
+
+    if(pid->ki != 0) pid->error_sum += error * dt_ms;
+    
+    // 积分抗饱和
+    if (pid->error_sum > pid->integral_limit) pid->error_sum = pid->integral_limit;
+    if (pid->error_sum < -pid->integral_limit) pid->error_sum = -pid->integral_limit;
+    
+    float output = pid->kp * error 
+                 + pid->ki * pid->error_sum 
+                 - pid->kd * (measure - pid->last_measure) / dt_ms;
+
+    pid->last_measure = measure;
+
+    // 输出限幅
+    if (output > pid->output_limit) output = pid->output_limit;
+    if (output < -pid->output_limit) output = -pid->output_limit;
+    
+    return output;
 }
 
 

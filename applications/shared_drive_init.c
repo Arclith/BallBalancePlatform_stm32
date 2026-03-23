@@ -59,6 +59,7 @@ my_huart_handle_t my_huart3 = {
     .huart = {0},
     .hdma_tx = {0},
     .hdma_rx = {0},
+    .rb_rx = {0},
 };
 
 rb_t rb_i2c1;
@@ -68,6 +69,7 @@ uint8_t i2c1_buf[RB_I2C1_SIZE];
 uint8_t spi2_buf[RB_SPI2_SIZE];
 uint8_t uart1_buf[RB_UART1_SIZE];
 uint8_t uart3_buf[RB_UART3_SIZE];
+uint8_t uart3_rx_buf[RB_UART3_RX_SIZE];
 
 void rb_i2c1_handler(rb_t *rb){
     if(rb->read == rb->write){
@@ -125,7 +127,7 @@ void i2c_init(my_hi2c_handle_t *my_hi2c){
             my_hi2c->i2c_sem = rt_sem_create("i2c1_mutex",1,RT_IPC_FLAG_FIFO);
 
             my_hi2c->hi2c.Instance = I2C1;
-            my_hi2c->hi2c.Init.ClockSpeed = 400000;                
+            my_hi2c->hi2c.Init.ClockSpeed = 100000;                
             my_hi2c->hi2c.Init.DutyCycle = I2C_DUTYCYCLE_2;
             my_hi2c->hi2c.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
             if (HAL_I2C_Init(&my_hi2c->hi2c) != HAL_OK){
@@ -191,16 +193,57 @@ void i2c_init(my_hi2c_handle_t *my_hi2c){
 
 //处理I2C传输完成回调
 void HAL_I2C_MasterTxCpltCallback(I2C_HandleTypeDef *hi2c){
+    // 【核心修复】：由于 F1 的 DMA 搬运极快，可能在最后一个字节发完前就触发了 DMA TC (传输完成)中断。
+    // 在 DMA TC 回调中，HAL 库会直接关闭 `I2C_IT_ERR`！
+    // 导致总线上发生 NACK 时，ERR 中断被屏蔽，从而永远不会走到 I2C1_ER_IRQHandler，而是假装“发送完成”。
+    // 我们必须在这里强行打补丁，检查 AF（NACK）标志位：
+    if(__HAL_I2C_GET_FLAG(hi2c, I2C_FLAG_AF)) {
+        __HAL_I2C_CLEAR_FLAG(hi2c, I2C_FLAG_AF); // 清除标志
+        hi2c->ErrorCode |= HAL_I2C_ERROR_AF;     // 标记错误状态
+        HAL_I2C_ErrorCallback(hi2c);             // 手动跳转去执行错误回调！
+        return;
+    }
+
     HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_12);
     rb_ITcallback(&rb_i2c1);
     HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_12);
 }
 
+extern struct rt_semaphore mpu_sem;
 void HAL_I2C_ErrorCallback(I2C_HandleTypeDef *hi2c)
 {
+    LOG_E("I2C Error: 0x%lx", hi2c->ErrorCode);
 
-    LOG_E("I2C Error: 0x%lx", hi2c-> ErrorCode);
+    // 1. 强制关闭相关中断
+    __HAL_I2C_DISABLE_IT(hi2c, I2C_IT_EVT | I2C_IT_BUF | I2C_IT_ERR);
 
+    // 2. 中止可能未完成的 DMA 传输
+    if(hi2c->hdmatx != NULL) {
+        HAL_DMA_Abort(hi2c->hdmatx);
+    }
+    if(hi2c->hdmarx != NULL) {
+        HAL_DMA_Abort(hi2c->hdmarx);
+    }
+
+    // 3. 解除总线外设层面的所有占用和挂起标志
+    __HAL_UNLOCK(hi2c);
+
+    // 4. 使用反初始化完整清除状态 (它内部也会执行软件复位)
+    HAL_I2C_DeInit(hi2c);
+
+    // 5. 也可以保留手动 SWRST 以防止挂死，这是F1的传统老方子
+    hi2c->Instance->CR1 |= I2C_CR1_SWRST;
+    hi2c->Instance->CR1 &= ~I2C_CR1_SWRST;
+
+    // 6. 重置状态标记
+    hi2c->State = HAL_I2C_STATE_RESET; 
+    
+    // 7. 重新初始化
+    HAL_I2C_Init(hi2c);
+
+    if(hi2c->Instance == I2C1) {
+        rt_sem_release(&mpu_sem);
+    }
 }
 
 void rb_spi2_handler(rb_t *rb){
@@ -326,7 +369,7 @@ void rb_uart3_handler(rb_t *rb){
     }
 }
 
-
+uint8_t rx_buf;
 
 void uart_init(my_huart_handle_t *my_huart){
     if(my_huart->base.count == 0){
@@ -340,7 +383,7 @@ void uart_init(my_huart_handle_t *my_huart){
             my_huart->huart.Instance = USART1;
             my_huart->huart.gState = HAL_UART_STATE_READY;
             my_huart->huart.RxState = HAL_UART_STATE_READY;
-            }
+        }
         if(my_huart->base.port == 3){
 
             __HAL_RCC_GPIOB_CLK_ENABLE();
@@ -358,6 +401,7 @@ void uart_init(my_huart_handle_t *my_huart){
             HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
             rb_init(&my_huart->base.rb,uart3_buf,RB_UART3_SIZE,rb_uart3_handler);
+            rb_rx_init(&my_huart->rb_rx,uart3_rx_buf,RB_UART3_RX_SIZE);
             my_huart->base.rx_sem = rt_sem_create("uart3_rx_sem",0,RT_IPC_FLAG_FIFO);
 
             my_huart->huart.Instance = USART3;
@@ -376,12 +420,16 @@ void uart_init(my_huart_handle_t *my_huart){
                 LOG_E("UART3 init error");
                 return;
             }
+        HAL_UART_Receive_IT(&my_huart->huart, &rx_buf, 1);
         }
     }
     my_huart->base.count++;
 }
 
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart){
+    if(huart->Instance == USART3){
+        rb_ITcallback(&my_huart3.base.rb);
+    }
     if(huart->Instance == USART1){
         rb_ITcallback(&my_huart1.base.rb);
     }

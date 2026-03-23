@@ -42,6 +42,45 @@
     "jswyll-vscode-rtthread.generate.compilerPath": "d:/RT-ThreadStudio/platform/env_released/env/tools/gnu_gcc/arm_gcc/mingw/bin/arm-none-eabi-gcc",
     "jswyll-vscode-rtthread.generate.chipName": "STM32F103C8",
     "jswyll-vscode-rtthread.generate.debuggerServerPath": "d:/RT-ThreadStudio/repo/Extract/Debugger_Support_Packages/STMicroelectronics/ST-LINK_Debugger/1.6.0/ST-LINK_gdbserver",
+    "cortex-debug.variableUseNaturalFormat": true,
+    "C_Cpp.autocomplete": "default",
+    "C_Cpp.default.configurationProvider": "ms-vscode.cpptools",
+    "C_Cpp.intelliSenseEngine": "default",
+    "C_Cpp.default.compilerPath": "d:/RT-ThreadStudio/platform/env_released/env/tools/gnu_gcc/arm_gcc/mingw/bin/arm-none-eabi-gcc",
+
+
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/compile_commands.json",
+    "C_Cpp.default.intelliSenseMode": "gcc-arm",
+    "C_Cpp.errorSquiggles": "enabled",
+    "C_Cpp.formatting": "default",
+    "actionButtons": {
+        "reloadButton": "↻",
+        "commands": [
+            {
+                "name": "$(terminal) 串口监视",
+                "color": "#ffaa00",
+                "command": "$env:PYTHONHOME=$null; $env:PYTHONPATH=$null; & 'D:/STM32_project/stm32_rtthread/.venv/Scripts/python.exe' tools/serial_monitor.py"
+            },
+            {
+                "name": "$(graph) 频谱分析",
+                "color": "#00ff88",
+                "command": "$env:PYTHONHOME=$null; $env:PYTHONPATH=$null; & 'D:/STM32_project/stm32_rtthread/.venv/Scripts/python.exe' tools/data_analyze.py"
+            },
+            {
+                "name": "$(graph) 速度曲线分析",
+                "color": "#00ff88",
+                "command": "$env:PYTHONHOME=$null; $env:PYTHONPATH=$null; & 'D:/STM32_project/stm32_rtthread/.venv/Scripts/python.exe' tools/plotter.py"
+            },
+            {
+                "name": "$(gear) 配置界面",
+                    "color": "#ffaa00",
+                    "command": "$env:PYTHONHOME=$null; $env:PYTHONPATH=$null; & 'D:/STM32_project/stm32_rtthread/.venv/Scripts/scons' --pyconfig"
+                }
+        ]
+    },
+    "python.analysis.extraPaths": [
+        "${workspaceFolder}/rt-thread/tools/"
+    ],
     "files.exclude": {
         "**/.git": true,
         "**/.svn": true,
@@ -100,7 +139,10 @@
         "rt-thread/components/libc/time": true,
         "rt-thread/components/lwp": true,
         "rt-thread/components/net": true,
-        "rt-thread/components/utilities": true,
+        "rt-thread/components/utilities/ulog/syslog": true,
+        "rt-thread/components/utilities/utest": true,
+        "rt-thread/components/utilities/ymodem": true,
+        "rt-thread/components/utilities/zmodem": true,
         "rt-thread/components/vbus": true,
         "rt-thread/components/vmm": true,
         "rt-thread/examples": true,
@@ -151,31 +193,4 @@
         "rt-thread/src/slab.c": true,
         "rt-thread/tools": true
     },
-    "cortex-debug.variableUseNaturalFormat": true,
-    "C_Cpp.autocomplete": "default",
-    "C_Cpp.default.configurationProvider": "ms-vscode.cpptools",
-    "C_Cpp.intelliSenseEngine": "default",
-    "C_Cpp.default.compilerPath": "d:/RT-ThreadStudio/platform/env_released/env/tools/gnu_gcc/arm_gcc/mingw/bin/arm-none-eabi-gcc",
-
-    // 优先使用编译数据库，避免 cpptools 生成类似 "/../applications/xxx.c" 的不可解析路径
-    // 该文件可通过 `scons --target=cmake` 或 RT-Thread/VSCode 插件的生成任务产生（不同工程略有差异）
-    "C_Cpp.default.compileCommands": "${workspaceFolder}/compile_commands.json",
-    "C_Cpp.default.intelliSenseMode": "gcc-arm",
-    "C_Cpp.errorSquiggles": "enabled",
-    "C_Cpp.formatting": "default",
-    "actionButtons": {
-        "reloadButton": "↻",
-        "commands": [
-            {
-                "name": "$(terminal) 串口监视",
-                "color": "#ffaa00",
-                "command": "$env:PYTHONHOME=$null; $env:PYTHONPATH=$null; & 'D:/STM32_project/stm32_rtthread/.venv/Scripts/python.exe' tools/serial_monitor.py"
-            },
-            {
-                "name": "$(graph) 频谱分析",
-                "color": "#00ff88",
-                "command": "$env:PYTHONHOME=$null; $env:PYTHONPATH=$null; & 'D:/STM32_project/stm32_rtthread/.venv/Scripts/python.exe' tools/data_analyze.py"
-            }
-        ]
-    }
 }

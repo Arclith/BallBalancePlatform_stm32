@@ -2,6 +2,14 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "jswyll-vscode-rtthread: monitor",
+            "detail": "彩色串口监视器",
+            "type": "shell",
+            "command": "\"D:/STM32_project/stm32_rtthread/.venv/Scripts/python.exe\" tools/serial_monitor.py",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
             "label": "jswyll-vscode-rtthread: pkgs --update",
             "detail": "更新软件包",
             "type": "shell",
@@ -85,7 +93,7 @@
                 "command": "cmd.exe",
                 "args": [
                     "/c",
-                    "chcp 437 && scons "
+                    "chcp 437 && scons --target=vsc --silent"
                 ],
                 "options": {
                     "env": {
@@ -109,14 +117,6 @@
             "problemMatcher": []
         },
         {
-            "label": "jswyll-vscode-rtthread: monitor",
-            "detail": "彩色串口监视器",
-            "type": "shell",
-            "command": "\"D:/STM32_project/stm32_rtthread/.venv/Scripts/python.exe\" tools/serial_monitor.py",
-            "group": "test",
-            "problemMatcher": []
-        },
-        {
             "label": "jswyll-vscode-rtthread: build",
             "detail": "构建",
             "type": "shell",
@@ -136,7 +136,7 @@
                 "command": "cmd.exe",
                 "args": [
                     "/c",
-                    "make -j16 all "
+                    "cd /d ${workspaceFolder}\\Debug && make -j16 all && \"%cd%\\..\\tools\\run_print_size.bat\" rtthread.elf"
                 ],
                 "options": {
                     "env": {

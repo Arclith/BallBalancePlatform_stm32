@@ -11,9 +11,9 @@ extern "C" {
 // 模块可选的类型定义、结构体、宏等
 
 void servo_init(void);
-void servo_set_angle(float angle);
-void servo_off(void);
-void servo_on(void);
+void servo_set_angle(float angle,uint8_t port);
+void servo_set_angle_smooth(float angle,uint8_t port);
+void servo_on_off(uint8_t port,uint8_t on_off);
 
 #ifdef __cplusplus
 }

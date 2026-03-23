@@ -4,6 +4,3 @@ clean2:
 	-@echo ' '
     
 *.elf: $(wildcard ../linkscripts/STM32F103C8/link.lds)
-
-rtthread.siz: rtthread.elf
-	D:/RT-ThreadStudio/platform/env_released/env/tools/Python27/python.exe ../tools/print_size.py "rtthread.elf"

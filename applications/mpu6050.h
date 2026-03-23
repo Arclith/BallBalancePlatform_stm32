@@ -96,6 +96,12 @@ void mpu_read(mpu6050_handle_t *handle, float *ax, float *ay, float *az,
  * - 将过大的采样率设置用于后续滤波或控制环路时，需要保证 MCU 有足够处理能力。
  */
 void mpu_set_smplrt_div(uint8_t div);
+
+extern float mpu_angle_x;
+extern float mpu_angle_y;
+
+void mpu_get_angle(mpu6050_handle_t mpu_handle,float dt);
+
 #ifdef __cplusplus
 }
 #endif

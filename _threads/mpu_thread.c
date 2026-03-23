@@ -1,5 +1,6 @@
 #include "stm32f1xx_hal.h"
 #include <rtthread.h>
+#include "kalman.h"
 #include "mpu6050.h"
 #include "shared_drive_init.h"
 #include "drv_uart.h"
@@ -13,8 +14,11 @@ mpu6050_handle_t mpu_handle = {
 };
 
 static rt_thread_t mpu_thread = RT_NULL;
-bool data_analysis_mode = false;
+bool data_analysis_mode = true;
 float ax, ay, az, gx, gy, gz, temp;
+
+#ifdef USE_KALMAN_FILTER
+rt_mailbox_t mb_mpu = NULL;
 
 void data_analyze(float f,bool mode){
     
@@ -29,6 +33,7 @@ void mpu_thread_entry(void *parameter){
     uart_init(&my_huart1);
     mpu_init(&mpu_handle);
     mpu_set_dlpf(MPU_DLPF_5HZ);
+    mb_mpu = rt_mb_create("mb_mpu", 5, RT_IPC_FLAG_FIFO);
     while (1)
     {
 
@@ -36,8 +41,12 @@ void mpu_thread_entry(void *parameter){
         rt_thread_delay(10000);
 #endif
 
-        mpu_read(&mpu_handle, &ax, &ay, &az, &gx, &gy, &gz, &temp);
-        data_analyze(ax, data_analysis_mode);
+        // mpu_read(&mpu_handle, &ax, &ay, &az, &gx, &gy, &gz, &temp);
+        mpu_get_angle(mpu_handle, 0.1f); // 100ms = 0.1s
+        rt_mb_send(mb_mpu, 0);
+        
+
+    //    data_analyze(ax, data_analysis_mode);
         rt_thread_delay(1);
     }
 }
@@ -54,3 +63,4 @@ int mpu_thread_init(){
     return 0;
 }
 INIT_APP_EXPORT(mpu_thread_init);
+#endif

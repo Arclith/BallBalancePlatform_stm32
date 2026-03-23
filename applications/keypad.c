@@ -119,7 +119,7 @@ void key_state_idle(key_struct_t *key){
 //消抖中
 void key_state_process(key_struct_t *key){
     uint32_t now_tick=HAL_GetTick();
-    if(now_tick - key->now_tick > 20){
+    if(now_tick - key->now_tick > 40){
         if(key->key_isDown) key->key_state=press;
         else key->key_state=idle;
     }

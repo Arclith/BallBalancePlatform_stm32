@@ -13,6 +13,7 @@ extern "C" {
 
 typedef volatile struct rb_s rb_t;
 typedef void (*rb_hook_t)(rb_t *rb);
+typedef volatile struct rb_r rb_rx_t;
 
 typedef enum {
     IT = 0,
@@ -36,6 +37,13 @@ typedef struct frame_head{
     rb_hook_t data_handler; // 数据自动处理函数
 };
 
+ struct rb_r {
+    uint8_t *buffer;      // 环形缓冲区的存储空间
+    uint16_t write;        // 写指针
+    uint16_t read;        // 读指针
+    uint16_t max_len;     // 缓冲区最大长度
+};
+
 // 消费掉已读取的数据帧,配合rb_peek_linear使用
 #define rb_consume(rb, len) \
     do { \
@@ -45,6 +53,10 @@ typedef struct frame_head{
 void rb_init(rb_t *rb, uint8_t *buffer, uint16_t max_len,rb_hook_t handler);//静态初始化
 int8_t rb_write(rb_t *rb, frame_head_t *frame_head,uint8_t *data,rt_sem_t sem);
 int8_t rb_read(rb_t *rb,uint8_t *data,uint16_t data_len,frame_head_t *frame_head);
+void rb_rx_init(rb_rx_t *rb, uint8_t *buf, uint16_t max_len);
+int8_t rb_rx_write(rb_rx_t *rb,uint8_t *buf);
+int8_t rb_rx_read(rb_rx_t *rb,uint8_t *buf);
+void rb_rx_clear(rb_rx_t *rb);
 void rb_ITcallback(rb_t *rb);//中断回调处理函数,直接放在对应的hal中断回调服务函数中
 
 #ifdef __cplusplus

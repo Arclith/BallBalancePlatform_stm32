@@ -126,3 +126,30 @@ void rb_ITcallback(rb_t *rb){
     rb->data_handler(rb);
 
 }
+
+void rb_rx_init(rb_rx_t *rb, uint8_t *buffer, uint16_t max_len)
+{
+    rb->buffer = buffer;
+    rb->max_len = max_len;
+    rb->write = 0;
+    rb->read = 0;
+}
+
+int8_t rb_rx_write(rb_rx_t *rb,uint8_t *buf){
+    if(rb->write == rb->read - 1) return RT_ERROR;
+    rb->buffer[rb->write] = *buf;
+    rb->write = (rb->write + 1) % rb->max_len;
+    return RT_EOK;
+}
+
+int8_t rb_rx_read(rb_rx_t *rb,uint8_t *buf){
+    if(rb->read == rb->write) return RT_ERROR;
+    *buf = rb->buffer[rb->read];
+    rb->read = (rb->read + 1) % rb->max_len;
+    return RT_EOK;
+}
+
+void rb_rx_clear(rb_rx_t *rb){
+    rb->write = 0;
+    rb->read = 0;
+}

@@ -1,5 +1,4 @@
 {
-    "version": 4,
     "configurations": [
         {
             "name": "jswyll-vscode-rtthread",
@@ -19,6 +18,7 @@
                 "rt-thread/components/drivers/include",
                 "rt-thread/components/finsh",
                 "rt-thread/components/libc/compilers/common",
+                "rt-thread/components/utilities/ulog",
                 "rt-thread/include",
                 "rt-thread/libcpu/arm/common",
                 "rt-thread/libcpu/arm/cortex-m3"
@@ -38,30 +38,33 @@
             "dotConfig": ".config"
         },
         {
-            "name": "RT-Thread (STM32F1)",
+            "name": "Win32",
+            "defines": [
+                "HAVE_CCONFIG_H",
+                "__RTTHREAD__"
+            ],
+            "intelliSenseMode": "clang-x64",
             "compilerPath": "d:/RT-ThreadStudio/platform/env_released/env/tools/gnu_gcc/arm_gcc/mingw/bin/arm-none-eabi-gcc",
-            "intelliSenseMode": "gcc-arm",
-            "cStandard": "c11",
-            "cppStandard": "c++17",
-            "compilerArgs": [
-                "@${workspaceFolder}/compile_flags.txt"
-            ],
+            "cStandard": "c99",
+            "cppStandard": "c++11",
             "includePath": [
-                "${workspaceFolder}",
-                "${workspaceFolder}/applications/**",
-                "${workspaceFolder}/drivers/**",
-                "${workspaceFolder}/rt-thread/include/**",
-                "${workspaceFolder}/rt-thread/components/**",
-                "${workspaceFolder}/libraries/**"
-            ],
-            "defines": [],
-            "browse": {
-                "path": [
-                    "${workspaceFolder}"
-                ],
-                "limitSymbolsToIncludedHeaders": true,
-                "databaseFilename": "${workspaceFolder}/.vscode/.browse.vc.db"
-            }
+                "D:/STM32_project/stm32_rtthread",
+                "D:/STM32_project/stm32_rtthread/rt-thread/components/drivers/include",
+                "D:/STM32_project/stm32_rtthread/rt-thread/components/finsh",
+                "D:/STM32_project/stm32_rtthread/rt-thread/components/libc/compilers/common",
+                "D:/STM32_project/stm32_rtthread/rt-thread/components/utilities/ulog",
+                "D:/STM32_project/stm32_rtthread/rt-thread/include",
+                "D:/STM32_project/stm32_rtthread/rt-thread/libcpu/arm/common",
+                "D:/STM32_project/stm32_rtthread/rt-thread/libcpu/arm/cortex-m3",
+                "${workspaceFolder}/libraries/STM32F1xx_HAL_Driver/Inc",
+                "${workspaceFolder}/drivers",
+                "${workspaceFolder}/libraries/CMSIS/Device/ST/STM32F1xx/Include",
+                "${workspaceFolder}/libraries/CMSIS/Include",
+                "${workspaceFolder}/applications",
+                "${workspaceFolder}/drivers/include",
+                "${workspaceFolder}/drivers/include/config"
+            ]
         }
-    ]
+    ],
+    "version": 4
 }

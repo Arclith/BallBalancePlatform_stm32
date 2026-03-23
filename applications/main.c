@@ -55,12 +55,6 @@ void print_flash_info(void)
 
 int main(void){  
 
-
-
-
-    while (1)
-    {
-        rt_thread_delay(10000);
-    }
+    rt_thread_mdelay(1000000);
     return RT_EOK;
 }
