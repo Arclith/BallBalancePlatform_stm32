@@ -20,6 +20,7 @@ extern float cam_fps, lcd_fps, fx, fy;
 extern float angle;
 extern float kalman_q;
 extern float kalman_r;
+extern uint8_t set_offset_mode;
 
 uint8_t oled_state = menu;
 static rt_tick_t idle_tick = 0;
@@ -90,14 +91,16 @@ static void oled_thread_entry(void *parameter)
                 if(const_flag == 0){
                     oled_write_str_at(1,9,"debug");
                     oled_write_str_at(2,1,"p:");
-                    oled_write_str_at(4,1,"q:");
-                    oled_write_str_at(6,1,"r:");
+                    oled_write_str_at(4,1,"i:");
+                    oled_write_str_at(6,1,"d:");
+                    oled_write_str_at(8,1,"set_offset_mode:");
                     oled_write_tri(x,y);
                     const_flag = 1;
                 }
                 oled_write_float_at(2,4,p,8);
-                oled_write_float_at(4,4,kalman_q,8);
-                oled_write_float_at(6,4,kalman_r,8);
+                oled_write_float_at(4,4,i,8);
+                oled_write_float_at(6,4,d,8);
+                oled_write_int_at(8,19,set_offset_mode ? 1 : 0,1);
                 break;
             case menu:
                 if(const_flag == 0){

@@ -14,6 +14,7 @@ void rb_init(rb_t *rb, uint8_t *buffer, uint16_t max_len, rb_hook_t handler)
     rb->read = 0;
     rb->data_handler = handler;
     rb->isfree = 1;
+    rb->lock = rt_mutex_create("rb_lock", RT_IPC_FLAG_PRIO);
 }
 
 uint16_t rb_available_space(rb_t *rb)
@@ -26,17 +27,24 @@ uint16_t rb_available_space(rb_t *rb)
 
 int8_t rb_write(rb_t *rb, frame_head_t *frame_head, uint8_t *data,rt_sem_t sem)
 {
+    if (rb->lock) {
+        rt_mutex_take(rb->lock, RT_WAITING_FOREVER);
+    }
+
     uint16_t total_len = sizeof(frame_head_t) + frame_head->data_len;
     if (frame_head->data_len > rb->max_len) {
         LOG_E("rb_write: frame_head->data_len(%d) > rb->max_len(%d)", frame_head->data_len, rb->max_len);
+        if (rb->lock) rt_mutex_release(rb->lock);
         return -1;
     }
     if (rb->write >= rb->max_len) {
         LOG_E("rb_write: rb->write(%d) >= rb->max_len(%d)", rb->write, rb->max_len);
+        if (rb->lock) rt_mutex_release(rb->lock);
         return -1;
     }
 
     if (rb_available_space(rb) < total_len){
+        if (rb->lock) rt_mutex_release(rb->lock);
         return -1;
     }else{
         //数据帧未跨越缓冲区尾部
@@ -56,6 +64,11 @@ int8_t rb_write(rb_t *rb, frame_head_t *frame_head, uint8_t *data,rt_sem_t sem)
         }       
         rb->write = (rb->write + sizeof(frame_head_t) + frame_head->data_len) % rb->max_len;
     }
+    
+    if (rb->lock) {
+        rt_mutex_release(rb->lock);
+    }
+
     if(rb->isfree){
         if(sem != NULL) rt_sem_take(sem, RT_WAITING_FOREVER);
         rb->data_handler(rb);

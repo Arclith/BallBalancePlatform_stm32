@@ -57,6 +57,7 @@ typedef struct {
     float last_measure;
     float output_limit;  // 输出限幅 (舵机角度限制)
     float integral_limit;// 积分限幅
+    float integral_range;// 积分分离阈值：当误差绝对值小于此值时才进行积分
 } kpid_t;
 
 void pid_init(kpid_t *pid, float kp, float ki, float kd, float limit);

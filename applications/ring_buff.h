@@ -35,6 +35,7 @@ typedef struct frame_head{
     uint16_t max_len;     // 缓冲区最大长度
     uint8_t isfree;    //当前数据帧是否处理完成
     rb_hook_t data_handler; // 数据自动处理函数
+    rt_mutex_t lock;      // 多线程写保护锁
 };
 
  struct rb_r {

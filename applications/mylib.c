@@ -85,7 +85,8 @@ void pid_init(kpid_t *pid, float kp, float ki, float kd, float limit) {
     pid->error_sum = 0;
     pid->last_measure = 0;
     pid->output_limit = limit;
-    pid->integral_limit = limit * 0.8f; // 经验值：积分限幅通常比总输出小一点
+    pid->integral_limit = limit * 0.5f; // 经验值：积分限幅通常比总输出小一点
+    pid->integral_range = 10000.0f; // 默认很大，相当于不开启分离
 }
 
 void pid_reset(kpid_t *pid) {
@@ -97,12 +98,16 @@ float pid_calc(kpid_t *pid, float measure,float target,float dt_ms) {
     pid->target = target;
     float error = pid->target - measure;
 
-    if(pid->ki != 0) pid->error_sum += error * dt_ms;
-    
-    // 积分抗饱和
-    if (pid->error_sum > pid->integral_limit) pid->error_sum = pid->integral_limit;
-    if (pid->error_sum < -pid->integral_limit) pid->error_sum = -pid->integral_limit;
-    
+    if(fabs(error) > pid->integral_range){
+        // 积分分离：误差较大时不积分，清除误差累计
+        pid->error_sum = 0;
+    }else{
+        if(pid->ki != 0) pid->error_sum += error * dt_ms;
+        // 积分抗饱和
+        if (pid->error_sum > pid->integral_limit) pid->error_sum = pid->integral_limit;
+        if (pid->error_sum < -pid->integral_limit) pid->error_sum = -pid->integral_limit;
+    }
+
     float output = pid->kp * error 
                  + pid->ki * pid->error_sum 
                  - pid->kd * (measure - pid->last_measure) / dt_ms;

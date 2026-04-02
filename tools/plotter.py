@@ -114,11 +114,13 @@ def main():
     print("\n--- 交互式采集工具 (二进制极速版) ---")
 
     while True: # 主循环：支持多次绘图
-        # 清空可能存在的输入缓冲区
+        # 清空可能存在的输入缓冲区 (限制次数防止死循环)
         try:
             import msvcrt
-            while msvcrt.kbhit():
+            cnt = 0
+            while msvcrt.kbhit() and cnt < 10000:
                 msvcrt.getch()
+                cnt += 1
         except ImportError:
             pass
 
@@ -130,15 +132,9 @@ def main():
             break
         
         # 开始记录
-        data_buffer['target_vx'].clear()
-        data_buffer['target_vy'].clear()
-        data_buffer['vx'].clear()
-        data_buffer['vy'].clear()
-        data_buffer['pos_x'].clear()
-        data_buffer['pos_y'].clear()
-        data_buffer['ang_x'].clear()
-        data_buffer['ang_y'].clear()
-        data_buffer['t'].clear()
+        if 'data_buffer' in globals(): # 清空数据
+            for key in data_buffer:
+                data_buffer[key].clear()
         
         is_recording = True
         start_t = time.time()
@@ -148,8 +144,10 @@ def main():
         time.sleep(1) 
         try:
             import msvcrt
-            while msvcrt.kbhit():
+            cnt = 0
+            while msvcrt.kbhit() and cnt < 10000:
                 msvcrt.getch()
+                cnt += 1
         except ImportError:
             pass
 
@@ -333,8 +331,17 @@ def main():
         handler.init_lines()
 
         plt.tight_layout()
+        print("正在显示图表...请在查看完毕后关闭图表窗口以继续。")
         plt.show() # 此处会阻塞，直到窗口关闭
         
+        # 显式清理资源
+        plt.close('all')
+        try:
+            del handler
+        except:
+            pass
+        
+        print("\n图表已关闭。")
         # 窗口关闭后，继续下一次循环
 
 if __name__ == '__main__':

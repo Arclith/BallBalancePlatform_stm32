@@ -2,9 +2,10 @@
 #include "stm32f1xx_hal.h"
 #include "shared_drive_init.h"
 #include "drv_uart.h"
+#include "mylib.h"
 
 #define DBG_TAG "comm_thread"
-#define DBG_LVL DBG_WARNING
+#define DBG_LVL DBG_INFO
 #include "rtdbg.h"
 
 
@@ -80,7 +81,7 @@ void send_to_esp(const uint8_t* data_buf, uint8_t len,uint16_t timeout_ms){
 uint8_t listen_to_esp(uint8_t* data_buf, uint16_t len){
     uint8_t recv_buf[32];
     uint8_t i = 0;
-    LOG_I("listening to esp...");
+    LOG_D("listening to esp...");
     uart_receive( &my_huart3, recv_buf + i, 1, RT_WAITING_FOREVER);
     if(recv_buf[i++] != 0xAA){
         return RT_ERROR;
@@ -119,6 +120,22 @@ uint8_t listen_to_esp(uint8_t* data_buf, uint16_t len){
 }
 
 float cam_fps = 0,lcd_fps = 0,fx = 0,fy = 0;
+float rx_fps = 0; // 接收帧率变量
+
+void calc_rx_fps(){
+    static uint32_t last_time = 0;
+    static uint32_t count = 0;
+    count++;
+    uint32_t now = rt_tick_get();
+    if(now - last_time >= 1000){
+        rx_fps = (float)count * 1000.0f / (float)(now - last_time);
+        char buf[4];
+        ftoa(rx_fps, buf, 4); // 将帧率转换为字符串，保留两位小数
+        count = 0;
+        last_time = now;
+        LOG_I("RX FPS: %s", buf);
+    }
+}
 
 rt_mq_t mq_xy = NULL;
 void communicate_thread_entry(void *parameter){
@@ -139,6 +156,7 @@ void communicate_thread_entry(void *parameter){
                 rt_mq_send(mq_xy,  recv_buf + 1, 8);
                 fx = *((float*)&recv_buf[1]);
                 fy = *((float*)&recv_buf[5]);
+               // calc_rx_fps(); // 计算接收帧率
             }else if(recv_buf[0] == 3){
                 lcd_fps = *((float*)&recv_buf[1]);
             }

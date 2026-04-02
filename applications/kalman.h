@@ -1,7 +1,7 @@
 #ifndef KALMAN_H
 #define KALMAN_H
 
-//#define USE_KALMAN_FILTER // 定义此宏以启用卡尔曼滤波及相关MPU线程
+#define USE_KALMAN_FILTER // 定义此宏以启用卡尔曼滤波及相关MPU线程
 
 #ifdef __cplusplus
 extern "C" {
